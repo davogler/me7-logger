@@ -414,7 +414,7 @@ func parseConversion(n *yaml.Node, file string) (convKey, conversion, bool, erro
 	for k := range fields {
 		switch k {
 		case "name", "size", "bits", "unit", "signed", "inverse", "factor", "offset", "min", "max", "drop",
-			"z", "x", "y", "precision", "clock", "reciprocal", "maps":
+			"z", "x", "y", "precision", "radix", "clock", "reciprocal", "maps":
 		default:
 			return convKey{}, conversion{}, false, fmt.Errorf("%s: conversion: unknown field %s", file, k)
 		}

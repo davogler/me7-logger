@@ -1,2 +1,99 @@
-# 07K906032B. No map row yet.
-mapsigs: []
+# 07K906032B. Emissions CD/CLA pack in flash (RAM mirrors; no FCM class table).
+# Even-aligned needles; add 1 lands on CWKONABG / CLAHSH.
+# D maps: AA/HF body twins + call frames. 24M-only shard.
+mapsigs:
+- {name: cwkon_b, pattern: 000500010709010003030100047D7D16, table: true, add: 1}
+- {name: CWKONABG, anchor: cwkon_b, add: 0}
+- {name: CWKONLS, anchor: cwkon_b, add: 3}
+- {name: CDHSH, anchor: cwkon_b, add: -37}
+- {name: CDHSHE, anchor: cwkon_b, add: -36}
+- {name: CDKAT, anchor: cwkon_b, add: -33}
+- {name: CDLASH, anchor: cwkon_b, add: -25}
+- {name: CDLSH, anchor: cwkon_b, add: -18}
+- {name: CDSLS, anchor: cwkon_b, add: -11}
+- {name: CWMDAPP, anchor: cwkon_b, add: 5}
+- {name: cla_b, pattern: 06030303000303030306060600060306, table: true, add: 1}
+- {name: CLAHSH, anchor: cla_b, add: 0}
+- {name: CLAHSHE, anchor: cla_b, add: 1}
+- {name: CLAHSHE2, anchor: cla_b, add: 2}
+- {name: CLALSH, anchor: cla_b, add: 36}
+
+# Scalars
+- {name: krdwa_b, pattern: 07030000030000000000000000000000, table: true, add: 1}
+- {name: KRDWA, anchor: krdwa_b, add: 0}
+- {name: MDIMX, pattern: C2F5XXXX5C85F6F5, at: 2}
+- {name: TMNSMN, pattern: 43F8XXXXED05F3FAXXXX43FAXXXXFD0D, at: 2}
+- {name: nmax_b, pattern: A05A00001C0700106C070852050060F0, table: true}
+- {name: NMAX, anchor: nmax_b, add: 0}
+- {name: nmaxf_b, pattern: 20670500875F3270DC80879132A2C878, table: true}
+- {name: NMAXF, anchor: nmaxf_b, add: 0}
+- {name: vmaxnb_b, pattern: 006505ABB8C5D3E0FFFFFFFFFFFFFFFF, table: true}
+- {name: VMAXNB, anchor: vmaxnb_b, add: 0}
+- {name: kralh_b, pattern: 51041E46648203101010101010101010, table: true, add: 1}
+- {name: KRALH, anchor: kralh_b, add: 0}
+- {name: KRANH, anchor: kralh_b, add: 5}
+- {name: tabgbts_b, pattern: 00B3000000B100B1A4AA9A199A190010, table: true}
+- {name: TABGBTS, anchor: tabgbts_b, add: 0}
+- {name: cwlamfaw_b, pattern: 006490A48B140A1419262B32465A6E87, table: true}
+- {name: CWLAMFAW, anchor: cwlamfaw_b, add: 0}
+- {name: dlamfaw_b, pattern: 40000C041419323F4B58717D8A96A5AF, table: true}
+- {name: DLAMFAW, anchor: dlamfaw_b, add: 0}
+
+# Curves
+- {name: dwkrmsn_b, pattern: 00060606060606060606060606060606, table: true, add: 1}
+- {name: DWKRMSN, anchor: dwkrmsn_b, add: 0, cols: 16}
+- {name: krfkln_b, pattern: 10020203030303030304040404040404, table: true, add: 1}
+- {name: KRFKLN, anchor: krfkln_b, add: 0, cols: 16}
+- {name: fbstabgm_b, pattern: E6FCXXXXE6FD0702D740E100F2FE041FDA806249, at: 2, frame: true}
+- {name: FBSTABGM, anchor: fbstabgm_b, add: 10, cols: 4, xbits: 16}
+- {name: fwftbrta_b, pattern: E6FCXXXXE6FD070288D088C0D7400702F2FC3C30, at: 2, frame: true}
+- {name: FWFTBRTA, anchor: fwftbrta_b, add: 0, cols: 14, xbits: 16}
+- {name: snm16_b, pattern: F6F4XXXXE6FCXXXXF2FD8AF2F2FE70C0DA00CE28, at: 6}
+- {name: SNM16OPUW, anchor: snm16_b, add: 2}
+
+# Ignition / miop / mirl
+- {name: KFZW, pattern: 3D0FE6FCXXXXE6FDXXXXF2FEXXXXF2FFXXXXDA00242B, at: 4, xat: 16, yat: 12}
+- {name: KFZW2, pattern: 47F2FF003D10E6FCXXXXE6FDXXXXF2FEXXXXF2FFXXXXDA00242B, at: 8, xat: 20, yat: 16}
+- {name: KFZWOP, pattern: F6F4XXXXE6FCXXXXE6FD2A66F2FEXXXXF2FFXXXXDA00242B, at: 6, xat: 18, yat: 14}
+- {name: KFZWOP2, pattern: F1C8E6FCXXXXE6FD2A66F2FEXXXXF2FFXXXXDA00242B, at: 4, xat: 16, yat: 12}
+- {name: KFZWWLNM, pattern: C088F0C888C0E6FCXXXXE6FDXXXXF2FEXXXXF2FFXXXXDA00242B, at: 8, xat: 20, yat: 16}
+- {name: KFMIOP, pattern: F0F4E6FCXXXXE6FD2A66F2FEXXXXDA80D459, at: 4, xat: 16}
+- {name: KFMIRL, pattern: E6FCXXXXF2FD8AF2F0E4DA008C26, at: 2, add: 60, rows: 16, cols: 12, ybits: 16, xbits: 16}
+
+# LAMFA body (no code frame on this image)
+- {name: lamfa_b, pattern: 808080738080807380808073808080738080807380808073808080738080807380808073808080738080807380808073, table: true}
+- {name: LAMFA, anchor: lamfa_b, add: 0, rows: 12, cols: 4, xbits: 16, ybits: 8}
+
+# C scalars (AA/HF body twins; odd flash via even+add)
+- {name: temin_b, pattern: 3901390115004000, table: true}
+- {name: TEMIN, anchor: temin_b, add: 0, also: [{name: TEMINVA, add: 2}]}
+- {name: fkhabmn_b, pattern: 253344454D5B6877, table: true, add: 1}
+- {name: FKHABMN, anchor: fkhabmn_b, add: 0}
+- {name: fhokh_b, pattern: 2F00300000000000, table: true}
+- {name: FHOKH, anchor: fhokh_b, add: 0}
+- {name: fkva_b, pattern: 121A450A0E3C051E, table: true}
+- {name: FKVA, anchor: fkva_b, add: 0}
+- {name: KVB, anchor: fkva_b, add: 2}
+- {name: krkte_b, pattern: BB040032053C5064, table: true}
+- {name: KRKTE, anchor: krkte_b, add: 0}
+- {name: cwdlsahk_b, pattern: 5800641E1E020299, table: true}
+- {name: CWDLSAHK, anchor: cwdlsahk_b, add: 0}
+
+# C curves
+- {name: tvub_b, pattern: 2B0302018E004D00, table: true}
+- {name: TVUB, anchor: tvub_b, add: 0, cols: 5, xbits: 8}
+- {name: ap_nfs2m, pattern: 0618405B7590B89B908B878480FF, table: true}
+- {name: nfs2m_b, pattern: 755F52504E4E755F, table: true}
+- {name: NFS2M, anchor: nfs2m_b, add: 0, cols: 6, xbits: 8, xtable: ap_nfs2m}
+
+# C maps
+- {name: KFMRES, pattern: 0D0BE6FC5A0DE6FD1433F2FE64C0F2FF5AC0DA00CC2A, at: 4, xat: 16, yat: 12}
+- {name: KFMRESK, pattern: 9D0CE6FC720DE6FD1433F2FE64C0F2FF5AC0DA00CC2A, at: 4, xat: 16, yat: 12}
+- {name: ap_kfnll_x, pattern: 06010203040506, table: true}
+- {name: kfnll_b, pattern: 6161615648465F56, table: true}
+- {name: KFNLLNST, anchor: kfnll_b, add: 0, rows: 6, cols: 6, xbits: 8, ybits: 8, xtable: ap_kfnll_x, ytable: ap_nfs2m}
+- {name: ap_kflf_x, pattern: 0C121926323F4B5864717D8A96, table: true}
+- {name: ap_kflf_y, pattern: 100A141E28323C46505A646E78828C96A0100A14, table: true}
+- {name: KFLF, pattern: E6FC810BE6FD0602C2FE88F2C2FFD3F3DA80CE4A, at: 2, frame: true, add: 30, rows: 16, cols: 12, xbits: 8, ybits: 8, xtable: ap_kflf_x, ytable: ap_kflf_y}
+- {name: fkkvs_b, pattern: 6C846C8414858F84, table: true}
+- {name: FKKVS, anchor: fkkvs_b, add: 0, rows: 16, cols: 16, xbits: 16, ybits: 16}

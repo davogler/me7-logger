@@ -275,13 +275,14 @@ func cmdCorpus(args []string) error {
 		if err := applyForce(&item, &delta); err != nil {
 			return err
 		}
+		noteCanonDisplay(&item, prev, &delta)
 		if item.merged != nil && (item.reason == "" || item.keepOrigin) {
 			block, text, err := holdLint(c, name, item.merged)
 			if err != nil {
 				return err
 			}
 			lintText = text
-			if block != "" {
+			if block != "" && !item.displayOnly {
 				item.reason = block
 				item.keepOrigin = false
 			}
@@ -340,7 +341,9 @@ func cmdCorpus(args []string) error {
 		}
 		switch {
 		case item.merged != nil:
-			finishScales(item.merged, item.conf, expect)
+			if !item.displayOnly {
+				finishScales(item.merged, item.conf, expect)
+			}
 			if err := writePublished(dst, item.merged, item.keepOrigin, item.ref); err != nil {
 				return err
 			}
@@ -387,6 +390,7 @@ type pubItem struct {
 	merged                          *model.Model
 	ref                             *model.Reference
 	keepOrigin                      bool
+	displayOnly                     bool
 	notes                           []coverNote
 	conf                            map[string]parity.Conf
 }
@@ -1553,10 +1557,33 @@ func peerListed(idx setIndex, listed map[string]bool, k string) bool {
 	return false
 }
 
+// noteCanonDisplay writes a units.yaml radix onto a DAMOS or A2L file
+// that is otherwise left canonical. Conversion, units, and layout stay.
+// A file whose display is already right is not stored.
+func noteCanonDisplay(item *pubItem, prev *model.Model, delta *string) {
+	if prev == nil || item.merged != nil {
+		return
+	}
+	if item.origin != "damos" && item.origin != "a2l" {
+		return
+	}
+	n := config.ApplyDisplay(prev)
+	if n == 0 {
+		return
+	}
+	item.merged = prev
+	item.keepOrigin = true
+	item.displayOnly = true
+	if *delta == "-" {
+		*delta = fmt.Sprintf("display %d", n)
+	}
+}
+
 func writePublished(path string, m *model.Model, keepOrigin bool, ref *model.Reference) error {
 	if m == nil || len(m.Objects) == 0 {
 		return fmt.Errorf("%s: no located maps", path)
 	}
+	config.ApplyDisplay(m)
 	if !keepOrigin {
 		p := model.Provenance{Format: "image"}
 		if m.Provenance != nil {

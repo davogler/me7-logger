@@ -132,6 +132,19 @@ func TestScales(t *testing.T) {
 	if !Bitmap("CATR") || !Bitmap("CLAATR") || Bitmap("ESKONF") || Bitmap("KRALH") {
 		t.Fatal("bitmap")
 	}
+	if DisplayRadix("ESKONF", "z", 8) != 2 || DisplayRadix("KFDMDADP", "x", 8) != 0 {
+		t.Fatal("radix")
+	}
+	shown := &model.Model{Objects: []*model.Object{
+		{ID: "ESKONF", Key: "ESKONF", Data: model.Data{Bits: 8}, Value: model.Value{Precision: 1, Units: "-", Conversion: model.Conversion{Factor: 1}}},
+		{ID: "ESKONF_AGR", Key: "ESKONF_AGR", Data: model.Data{Bits: 8}, Value: model.Value{Precision: 1, Conversion: model.Conversion{Factor: 1}}},
+	}}
+	if n := ApplyDisplay(shown); n != 1 || shown.Objects[0].View.Radix != 2 || shown.Objects[0].Value.Precision != 0 || shown.Objects[0].Value.Units != "-" || shown.Objects[0].Value.Conversion.Factor != 1 {
+		t.Fatalf("display %+v n %d", shown.Objects[0].Value, n)
+	}
+	if shown.Objects[1].View.Radix != 0 || shown.Objects[1].Value.Precision != 1 || ApplyDisplay(shown) != 0 {
+		t.Fatal("split name")
+	}
 	if v, ok := Conversion("TEMIN", "z", 16, 0); !ok || v.Units != "ms" || v.Conversion.Factor == 0 {
 		t.Fatalf("TEMIN %+v %v", v, ok)
 	}

@@ -362,7 +362,7 @@ mapsigs:
 # KRANH is 17 bytes before that body.
 - {name: KRFKLN, pattern: '9A[38/FE]0D[00/EF]E6FC[E1/E5][1A/FB]E6FD0602', at: 6, frame: true, xat: 18, also: [{name: KRANH, add: -17}]}
 - {name: DLAMTANS, pattern: 5C548840C2F42C898840E6F46939, at: 12, frame: true, cols: 4}
-- {name: DWKRMSN, pattern: [D7400602C2F4931E68412D1BF2F49A9A, D7400602C2F4XXXX68412D1BF2F4XXXX], at: 6, add: 1, xat: 14}
+- {name: DWKRMSN, pattern: D7400602C2F4XXXX68412D1BF2F4XXXX, at: 6, add: 1, xat: 14}
 # Body starts 20 0F 56 12, the same curve CM scores with add 34.
 - {name: LDRXN, pattern: E6FCC83EE6FD0902F2FE9EF8, frame: true, add: 34, cols: 16, xbits: 16}
 - {name: LDRXN, pattern: 'F6F4[00/41][05/57]E6FC[70/73][11/F5]E6FD0A02', at: 6, frame: true, add: 34, cols: 16, xbits: 16}

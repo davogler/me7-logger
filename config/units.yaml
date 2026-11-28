@@ -3,6 +3,8 @@
 # A unit row is a width and a factor. The Bosch names that use it are z, x,
 # and y. A later row with the same width and unit and maps: true is only
 # those names; it does not replace the measurement factor.
+# radix on a maps row is the WinOLS base (10, 16, or 2). Omitted is 10.
+# Base 2 stays binary in JSON and KP. XDF has no binary display, so it is hex.
 #
 # map_name    File name written for the catalog.
 # connect     Slow-init and fast-init needles, KWP keys, and the addresses to try.
@@ -145,10 +147,8 @@ units:
 - {bits: 8, unit: "-", factor: 1/256, precision: 4, maps: true, z: [FKHABMN, KFFWLW]}
 - {bits: 8, unit: "-", factor: 2/128, precision: 4, maps: true, z: [KFLDHBN, KFVPDKLD]}
 - {bits: 8, unit: "-", factor: 1/16, precision: 4, maps: true, z: [FKVA]}
-- {bits: 8, unit: "-", factor: 1, maps: true, z: [
-    ESKONF], x: [
-    KFDMDADP, KFDMDARO], y: [
-    KFDMDADP, KFDMDARO]}
+- {bits: 8, unit: "-", factor: 1, maps: true, x: [KFDMDADP, KFDMDARO], y: [KFDMDADP, KFDMDARO]}
+- {bits: 8, unit: "-", factor: 1, radix: 2, maps: true, z: [ESKONF]}
 - {bits: 8, unit: "1/min", factor: 40, precision: 1, maps: true, x: [LAMFA]}
 - {bits: 8, unit: "U/min", factor: 10, precision: 1, maps: true, z: [
     KFNLLNST, NFS2M, NFS2M_0_A, NFS2M_1_A, NFSM, NLL2M, NLL2M_0_A, NLL2M_1_A, NLL2M_2_A,

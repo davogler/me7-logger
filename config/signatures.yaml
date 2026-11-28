@@ -243,3 +243,5 @@ signatures:
 - {name: rl_w, size: 2, from: '0x820000', pattern: F6F63E0FEA0024D1F2F8D6E1, single: true, at: 10}
 - {name: vfzg, size: 1, from: '0x820000', pattern: F6F63E0FEA0024D1D7403D00C2F8F202, single: true, at: 14}
 - {name: gangi, size: 1, from: '0x820000', pattern: EA2004D1EA0014D1D7403D00C2F8F402, single: true, at: 14}
+# 07K906032B. Filtered speed word, capped at 0x9600. The timer word 0xF28A is not this store.
+- {name: nmot_w, size: 2, from: '0x820000', pattern: C4500200A8C046FC0096FD03E6FCXXXX0D01A8C0F6FC4A93, single: true, at: 22}

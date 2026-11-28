@@ -21,8 +21,8 @@ mapsigs:
 - {name: TMNSMN, pattern: 43F8E71FED05F3FA2B89}
 - {name: KRALH, pattern: C2F5D31E2045C2F5BDF94054CD05E138}
 - {name: TABGBTS, pattern: '42F4[90/95][00/C1]FD04E11875F8[01/A3][88/FC]'}
-# DQ-0010 1E89; DQ-0060 1D89 (mask row above already covers 0060).
-- {name: TABGBTS, pattern: [42F4XXXXFD04E11875F81E89, 42F4XXXXFD04E11875F81D89]}
+# DQ-0010 1E89 and DQ-0060 1D89. [1C/FC] is those two. The mask row above already covers 0060.
+- {name: TABGBTS, pattern: '42F4XXXXFD04E11875F8[1C/FC]89'}
 # DQ MDIMX. Common C2F2/0600 form misses; this is C2F5 + 0800.
 - {name: MDIMX, pattern: 3D05C2F5XXXX5C85C4500800, at: 4}
 - {name: DPUPS, pattern: 43F86C10FD03E11A75FA66A0}
@@ -179,7 +179,7 @@ mapsigs:
 # KRANH is 17 bytes before that body.
 - {name: KRFKLN, pattern: '9A[38/FE]0D[00/EF]E6FC[E1/E5][1A/FB]E6FD0602', at: 6, frame: true, xat: 18, also: [{name: KRANH, add: -17}]}
 - {name: DLAMTANS, pattern: 5C548840C2F42C898840E6F46939, at: 12, frame: true, cols: 4}
-- {name: DWKRMSN, pattern: [D7400602C2F4931E68412D1BF2F49A9A, D7400602C2F4XXXX68412D1BF2F4XXXX], at: 6, add: 1, xat: 14}
+- {name: DWKRMSN, pattern: D7400602C2F4XXXX68412D1BF2F4XXXX, at: 6, add: 1, xat: 14}
 # Body starts 20 0F 56 12, the same curve CM scores with add 34.
 - {name: LDRXN, pattern: E6FCC83EE6FD0902F2FE9EF8, frame: true, add: 34, cols: 16, xbits: 16}
 - {name: LDRXN, pattern: 'F6F4[00/41][05/57]E6FC[70/73][11/F5]E6FD0A02', at: 6, frame: true, add: 34, cols: 16, xbits: 16}

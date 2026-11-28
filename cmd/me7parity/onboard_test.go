@@ -14,6 +14,34 @@ import (
 	"go.nyet.org/me7-logger/info/parity"
 )
 
+func TestCanonDisplay(t *testing.T) {
+	prev := &model.Model{Objects: []*model.Object{{
+		ID: "ESKONF", Key: "ESKONF", Data: model.Data{Bits: 8},
+		Value: model.Value{Precision: 1, Units: "x", Conversion: model.Conversion{Factor: 0.5}},
+	}}}
+	item := pubItem{origin: "a2l", reason: "origin a2l"}
+	delta := "-"
+	noteCanonDisplay(&item, prev, &delta)
+	es := prev.Objects[0]
+	if !item.displayOnly || !item.keepOrigin || item.merged != prev || delta != "display 1" {
+		t.Fatalf("%+v %s", item, delta)
+	}
+	if es.View.Radix != 2 || es.Value.Precision != 0 || es.Value.Conversion.Factor != 0.5 || es.Value.Units != "x" {
+		t.Fatalf("%+v", es.Value)
+	}
+	again := pubItem{origin: "a2l", reason: "origin a2l"}
+	delta = "-"
+	noteCanonDisplay(&again, prev, &delta)
+	if again.merged != nil || delta != "-" {
+		t.Fatalf("second pass %+v %s", again, delta)
+	}
+	det := pubItem{origin: "detected", merged: prev}
+	noteCanonDisplay(&det, prev, &delta)
+	if det.displayOnly {
+		t.Fatal("detected")
+	}
+}
+
 func TestStageLabel(t *testing.T) {
 	cases := []struct{ tier, want string }{
 		{"D", "1"},

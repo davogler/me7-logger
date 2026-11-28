@@ -174,10 +174,8 @@ functions:
       - needle_hex: "{push:9876} 9A XX 03"
       # 22N. The jump bit differs. The maps sit at the 22m distances.
       - needle_hex: "{push:9876} 9A 58 03 F0"
-      # 23g ignition entry. The warm-up map sits in ZWGRU_ign_wl.
-      - needle_hex: "{push:976} {sub:2} F3 F8 50 8C 47 F8 FF 00"
-      # K and Q. The F3 address is 538C. The calls sit at the F distances.
-      - needle_hex: "{push:976} {sub:2} F3 F8 53 8C 47 F8 FF 00"
+      # 23g is 508C. K and Q are 538C. [50/FC] is those two. The warm-up map sits in ZWGRU_ign_wl.
+      - needle_hex: "{push:976} {sub:2} F3 F8 [50/FC] 8C 47 F8 FF 00"
       # 25A ignition entry. One less push, and the F3 address differs per image.
       - needle_hex: "{push:98} {sub:2} F3 F8 XX XX 47 F8 FF 00"
 
@@ -274,10 +272,8 @@ functions:
   - name: LDRPID_ldiopu
     needles:
       - needle_hex: "{push:9876} {sub:2} F2 F4 XX 8F"
-      # 23g opens the page with D7 instead of the F2 load above.
-      - needle_hex: "{push:9876} {sub:2} {extp:0206} F3 F8"
-      # 22N reserves a larger frame. 28 XX is ambiguous on 23g.
-      - needle_hex: "{push:9876} {sub:6} {extp:0206} F3 F8"
+      # 23g opens the page with D7. 22N is SUB R0,#6. [02/FB] is #2 and #6. 28 XX is ambiguous on 23g.
+      - needle_hex: "{push:9876} 28 [02/FB] {extp:0206} F3 F8"
 
   # 22N entry that passes KFWPLGTA. 22m reads that map in LDRPID_ldiopu.
   - name: LDRPID_plsolr

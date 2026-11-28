@@ -2,6 +2,7 @@ package xdf
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -28,6 +29,27 @@ func roundTrip(t *testing.T, m *model.Model) (*model.Model, string) {
 		t.Fatal(err)
 	}
 	return got, string(b)
+}
+
+func TestESKONFDisplay(t *testing.T) {
+	m, _ := Model([]record.Map{{Name: "ESKONF", Addr: opcode.FlashBase + 0x100, Bits: 8, Rows: 1, Cols: 7}}, make([]byte, 0x200), "t")
+	if len(m.Objects) != 1 || m.Objects[0].View.Radix != 2 {
+		t.Fatalf("radix %+v", m.Objects[0].View)
+	}
+	raw, err := json.Marshal(m.Objects[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"radix":2`) {
+		t.Fatalf("json %s", raw)
+	}
+	b, err := kitxdf.Write(m, make([]byte, 0x200), "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "<outputtype>3</outputtype>") {
+		t.Fatal("xdf is not hex")
+	}
 }
 
 func TestModelConstantAndTable(t *testing.T) {

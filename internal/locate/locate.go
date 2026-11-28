@@ -14,8 +14,8 @@ import (
 
 	"go.nyet.org/me7-logger/config"
 	"go.nyet.org/me7-logger/info/generate"
-	"go.nyet.org/me7-logger/record"
 	"go.nyet.org/me7-logger/info/xdf"
+	"go.nyet.org/me7-logger/record"
 )
 
 // Defs are the definition file flags shared by generate, probe, and corpus.
@@ -69,6 +69,7 @@ func WriteModel(path, imgPath string, img []byte, maps []record.Map, cats *model
 	if err != nil || len(m.Objects) == 0 {
 		return false, err
 	}
+	config.ApplyDisplay(m)
 	b, err := canon.MarshalStamped(m, stamp)
 	if err != nil {
 		return false, err

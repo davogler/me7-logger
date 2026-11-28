@@ -345,6 +345,7 @@ func object(r record.Map, part string) *model.Object {
 		Cols:        1,
 		Data:        data(r.Bits, r.Signed),
 		Value:       value(r.Name, "z", r.Bits, r.Unit),
+		View:        model.View{Radix: config.DisplayRadix(r.Name, "z", width(r.Bits))},
 	}
 	rows, cols, ok := dims(r, cell, known)
 	if !ok {
@@ -414,6 +415,13 @@ func axis(name, role string, a *record.Axis, ordinal, signed bool, width int) *m
 	addr := model.Addr(opcode.FileOffset(a.Addr))
 	d := data(a.Bits, signed)
 	return &model.Axis{Source: "image", Stored: "absolute", Address: &addr, Data: &d, Value: value(name, role, a.Bits, unit)}
+}
+
+func width(bits int) int {
+	if bits == 0 {
+		return 8
+	}
+	return bits
 }
 
 func data(bits int, signed bool) model.Data {

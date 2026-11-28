@@ -33,6 +33,7 @@ type scaleRow struct {
 	Table      bool    `yaml:"table,omitempty"`
 	Units      string  `yaml:"units,omitempty"`
 	Precision  int     `yaml:"precision,omitempty"`
+	Radix      int     `yaml:"radix,omitempty"`
 	Clock      string  `yaml:"clock,omitempty"`
 	lo, hi     *float64
 }
@@ -91,6 +92,60 @@ func Conversion(name, role string, bits, mhz int) (model.Value, bool) {
 		Max:        row.hi,
 		Conversion: model.Conversion{Factor: row.Factor, Offset: row.Offset, Reciprocal: row.Reciprocal},
 	}, true
+}
+
+// DisplayRadix is the WinOLS base for name, or 0 when the scale row does not
+// set one. 2 is binary in JSON and KP. XDF writes that base as hex.
+func DisplayRadix(name, role string, bits int) int {
+	radix, _, ok := displayOf(name, role, bits)
+	if !ok {
+		return 0
+	}
+	return radix
+}
+
+// displayOf is the radix and precision of a units row that sets a base.
+// Omitted precision is 0. A row with no radix does not match.
+func displayOf(name, role string, bits int) (radix, prec int, ok bool) {
+	if name == "" {
+		return 0, 0, false
+	}
+	if bits == 0 {
+		bits = 8
+	}
+	scaleOnce.Do(loadScales)
+	row, ok := scales[scaleKey{name, role, bits}]
+	if !ok || row.Radix == 0 {
+		return 0, 0, false
+	}
+	return row.Radix, row.Precision, true
+}
+
+// ApplyDisplay sets view.radix and value.precision from a units row that
+// sets a base. The name is the object's id or key, on z, at the cell width.
+// Factor and units stay. It returns how many objects changed.
+func ApplyDisplay(m *model.Model) int {
+	if m == nil {
+		return 0
+	}
+	n := 0
+	for _, o := range m.Objects {
+		if o == nil {
+			continue
+		}
+		bits := o.Data.Bits
+		radix, prec, ok := displayOf(o.ID, "z", bits)
+		if !ok {
+			radix, prec, ok = displayOf(o.Key, "z", bits)
+		}
+		if !ok || (o.View.Radix == radix && o.Value.Precision == prec) {
+			continue
+		}
+		o.View.Radix = radix
+		o.Value.Precision = prec
+		n++
+	}
+	return n
 }
 
 var (
@@ -749,6 +804,7 @@ type unitKey struct {
 	units, clock   string
 	factor, offset int64
 	recip          bool
+	radix          int
 }
 
 type unitBucket struct {
@@ -767,7 +823,7 @@ type scaleGroup struct {
 	units, clock   string
 	factor, offset float64
 	recip          bool
-	prec           int
+	prec, radix    int
 	z, x, y        []string
 }
 
@@ -821,6 +877,7 @@ func formatUnits(rows []scaleRow) ([]byte, error) {
 	// A name the cluster did not store stays. A name the cluster stores is
 	// left to that cluster.
 	rows = append(rows, heldMaps(hands, rows)...)
+	applyRadix(hands, rows)
 	var keep []handUnit
 	for _, h := range hands {
 		if h.maps {
@@ -842,7 +899,7 @@ func formatUnits(rows []scaleRow) ([]byte, error) {
 		}
 		extra := handUnit{
 			bits: g.bits, bitsSet: true, unit: g.units,
-			recip: g.recip, clock: g.clock, precision: g.prec, maps: true,
+			recip: g.recip, clock: g.clock, precision: g.prec, radix: g.radix, maps: true,
 			z: uniq(g.z), x: uniq(g.x), y: uniq(g.y),
 		}
 		if g.factor != 0 {
@@ -859,10 +916,33 @@ func formatUnits(rows []scaleRow) ([]byte, error) {
 	return []byte(head + emitHands(keep)), nil
 }
 
+// applyRadix copies a maps-row base onto the names that row lists, so a
+// rebuild keeps the base the file already has.
+func applyRadix(hands []handUnit, rows []scaleRow) {
+	for _, h := range hands {
+		if h.radix == 0 {
+			continue
+		}
+		bits := handBits(h)
+		for _, role := range []struct {
+			k string
+			n []string
+		}{{"z", h.z}, {"x", h.x}, {"y", h.y}} {
+			for _, n := range role.n {
+				for i := range rows {
+					if rows[i].Name == n && rows[i].Role == role.k && rows[i].Bits == bits {
+						rows[i].Radix = h.radix
+					}
+				}
+			}
+		}
+	}
+}
+
 func scaleGroups(rows []scaleRow) []scaleGroup {
 	g := map[unitKey]*unitBucket{}
 	for _, r := range rows {
-		k := unitKey{r.Bits, r.Units, r.Clock, micro(r.Factor), micro(r.Offset), r.Reciprocal}
+		k := unitKey{r.Bits, r.Units, r.Clock, micro(r.Factor), micro(r.Offset), r.Reciprocal, r.Radix}
 		u := g[k]
 		if u == nil {
 			u = &unitBucket{recip: r.Reciprocal}
@@ -901,7 +981,10 @@ func scaleGroups(rows []scaleRow) []scaleGroup {
 		if a.clock != b.clock {
 			return a.clock < b.clock
 		}
-		return !a.recip && b.recip
+		if a.recip != b.recip {
+			return !a.recip && b.recip
+		}
+		return a.radix < b.radix
 	})
 	out := make([]scaleGroup, 0, len(keys))
 	for _, k := range keys {
@@ -909,7 +992,7 @@ func scaleGroups(rows []scaleRow) []scaleGroup {
 		out = append(out, scaleGroup{
 			bits: k.bits, units: k.units, clock: k.clock,
 			factor: mode(countsOf(u.factor)), offset: mode(countsOf(u.offset)),
-			recip: u.recip, prec: modePrec(u.prec), z: u.z, x: u.x, y: u.y,
+			recip: u.recip, prec: modePrec(u.prec), radix: k.radix, z: u.z, x: u.x, y: u.y,
 		})
 	}
 	return out
@@ -940,6 +1023,7 @@ type handUnit struct {
 	bitsSet, offsetSet bool
 	factorSet, signed  bool
 	recip, maps        bool
+	radix              int
 	unit, name         string
 	factorText, clock  string
 	factor, offset     float64
@@ -1051,6 +1135,12 @@ func parseHand(n *yaml.Node) (handUnit, error) {
 	}
 	if node, ok := fields["precision"]; ok {
 		h.precision, err = scalarInt(node)
+		if err != nil {
+			return handUnit{}, err
+		}
+	}
+	if node, ok := fields["radix"]; ok {
+		h.radix, err = scalarInt(node)
 		if err != nil {
 			return handUnit{}, err
 		}
@@ -1173,6 +1263,9 @@ func emitHand(h handUnit) string {
 	if h.precision != 0 {
 		head += fmt.Sprintf(", precision: %d", h.precision)
 	}
+	if h.radix != 0 {
+		head += fmt.Sprintf(", radix: %d", h.radix)
+	}
 	if h.maps {
 		head += ", maps: true"
 	}
@@ -1287,7 +1380,7 @@ func loadScales() {
 		}
 		base := scaleRow{
 			Bits: bits, Factor: h.factor, Offset: off, Reciprocal: h.recip,
-			Units: h.unit, Precision: h.precision, Clock: h.clock,
+			Units: h.unit, Precision: h.precision, Radix: h.radix, Clock: h.clock,
 			lo: h.min, hi: h.max,
 		}
 		put := func(role string, names []string) {
