@@ -20,7 +20,8 @@ mapsigs:
 # 23g. The second C2 F4 call is LDRXN. LDRXNZK is 66 bytes after that body.
 - {name: LDRXN, pattern: 0D12C2F4XXXX5C848840E6FCXXXXE6FD0702F2FE02F8DA80XXXX9820, at: 12, frame: true, add: 34, also: [{name: LDRXNZK, add: 100}]}
 # 23g. The third 928D call is LDRQ1ST. STV10LDSW is 34 bytes after it.
-- {name: STV10LDSW, pattern: E6FCXXXXE6FD0702F2FE928DDA80XXXXF6F4XXXXDA87, at: 2, frame: true, add: 34}
+# cols+plain: the add gap is LDRQ1ST's tail, not a packed header (plans/info/stv10ldsw-23g.md).
+- {name: STV10LDSW, pattern: E6FCXXXXE6FD0702F2FE928DDA80XXXXF6F4XXXXDA87, at: 2, frame: true, add: 34, rows: 1, cols: 10, plain: true}
 # 23g K and Q. The C6 A7 call is the one F does not have. The body is KFDMDADP.
 # The frame 0x50 before it is KFDMDARO.
 - {name: KFDMDADP, pattern: F6F4C6A7D740E100F2F5E80B8850D740E100F2F24A098820E6FCXXXXE6FD0702, at: 26, frame: true}

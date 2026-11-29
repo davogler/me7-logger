@@ -155,6 +155,9 @@ func fitRecord(m *model.Model, image []byte, pat map[string]string, fromCall map
 		}
 		if rec.X.Addr != 0 {
 			o.X = moved(objName(o), "x", o.X, rec.X)
+		} else {
+			// Axis-point table / plain body: drop a packed image X.
+			o.X = axis(objName(o), "x", nil, storageOrdinal(o.ID), false, o.Data.Bits)
 		}
 		if rec.Y.Addr != 0 {
 			o.Y = moved(objName(o), "y", o.Y, rec.Y)
@@ -163,6 +166,11 @@ func fitRecord(m *model.Model, image []byte, pat map[string]string, fromCall map
 		}
 	}
 	return conflicts
+}
+
+func storageOrdinal(name string) bool {
+	c, ok := config.Storage(name, "")
+	return ok && c.Ordinal
 }
 
 // signedOnlyCurve is a one-row record whose axis rises only when read

@@ -46,7 +46,7 @@ func TestESKONFSlots(t *testing.T) {
 	if len(slots) != 4 || slots[0].Path != 0x62 || slots[0].Name != "" || !slots[1].Null || !slots[2].Null || slots[3].Null || slots[3].Name != "TEV" {
 		t.Fatalf("slots %+v", slots)
 	}
-	if ESKONFComment(slots, sig) != sig.Values+"\nByte0 TEV XX XX XX" {
+	if ESKONFComment(slots, sig) != sig.Values+"\nByte0 TEV XX XX ??" {
 		t.Fatal(ESKONFComment(slots, sig))
 	}
 
@@ -61,7 +61,7 @@ func TestESKONFSlots(t *testing.T) {
 func TestESKONFOther(t *testing.T) {
 	for _, stem := range []string{"8D0907551H-0003.bin", "8D0907551G-0002.bin"} {
 		text := eskonfText(t, "8D0907551", stem)
-		hasESKONF(t, text, "Byte0 EV   EV  EV  EV", "Byte1 XX   XX  XX  TEV", "Byte2 XX   EKP AKF XX", "Byte5 HSH2 XX  EV  LDR")
+		hasESKONF(t, text, "Byte0  EV   EV  EV  EV", "Byte1  XX   ??  XX  TEV", "Byte2  XX   EKP AKF ??", "Byte5  HSH2 ??  EV  LDR", "Byte8  XX   XX  XX  XX")
 	}
 }
 
@@ -70,12 +70,14 @@ func TestESKONF551M(t *testing.T) {
 	lines := strings.Split(text, "\n")
 	want := []string{
 		testESKONF(t).Values,
-		"Byte0 EV   EV  EV  EV",
-		"Byte1 XX   XX  XX  TEV",
-		"Byte2 XX   EKP AKF XX",
-		"Byte3 XX   XX  XX  SLP",
-		"Byte4 EV   XX  XX  XX",
-		"Byte5 HSH2 XX  EV  LDR",
+		"Byte0  EV   EV  EV  EV",
+		"Byte1  XX   ??  XX  TEV",
+		"Byte2  XX   EKP AKF ??",
+		"Byte3  XX   XX  XX  SLP",
+		"Byte4  EV   ??  XX  ??",
+		"Byte5  HSH2 ??  EV  LDR",
+		"Byte8  XX   XX  XX  XX",
+		"Byte11 XX   XX  XX  XX",
 	}
 	have := map[string]string{}
 	for _, ln := range lines {
@@ -95,12 +97,20 @@ func TestESKONF551M(t *testing.T) {
 
 func TestESKONFCH(t *testing.T) {
 	text := eskonfText(t, "4B0906018", "4B0906018CH-0001.bin")
-	hasESKONF(t, text, "Byte2 EV  EV EV  EV", "Byte3 XX  XX LDR TEV", "Byte4 AKF XX XX  XX", "Byte5 XX  XX EKP SLP")
+	hasESKONF(t, text,
+		"Byte0 XX  XX XX  XX", "Byte1 XX  XX XX  XX",
+		"Byte2 EV  EV EV  EV", "Byte3 ??  ?? LDR TEV", "Byte4 AKF ?? ??  ??",
+		"Byte5 XX  XX EKP SLP", "Byte6 ??  XX ??  ??")
 }
 
 func TestESKONFB(t *testing.T) {
 	text := eskonfText(t, "07K906032", "07K906032B-7615.bin")
-	want := []string{"Byte0 EV  XX XX EV", "Byte1 XX  XX EV EV", "Byte2 EKP XX XX XX", "Byte5 XX  XX EV XX"}
+	want := []string{
+		"Byte0  EV  TEV XX  EV", "Byte1  XX  XX  EV  EV", "Byte2  EKP XX  ??  XX",
+		"Byte3  XX  XX  AKF SLP", "Byte4  ??  XX  TEV XX", "Byte5  XX  XX  EV  XX",
+		"Byte6  XX  XX  ??  XX", "Byte7  XX  XX  XX  TEV",
+		"Byte8  XX  XX  XX  XX", "Byte11 XX  XX  XX  XX",
+	}
 	lines := strings.Split(text, "\n")
 	have := map[string]int{}
 	for _, ln := range lines {
@@ -111,7 +121,7 @@ func TestESKONFB(t *testing.T) {
 			t.Fatalf("missing %q\n%s", w, text)
 		}
 	}
-	if strings.Contains(text, "TEV") || strings.Contains(text, "SLP") || strings.Contains(text, "LDR") || strings.Contains(text, "HSH2") || strings.Contains(text, "AKF") {
+	if strings.Contains(text, "LDR") || strings.Contains(text, "HSH2") {
 		t.Fatal(text)
 	}
 }

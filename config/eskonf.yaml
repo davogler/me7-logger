@@ -9,12 +9,14 @@ delta: 2
 pairs: 4
 stride: 18
 trailer: 2
-empty: E108DB00
+# E108 on mid-40; E004 on 07K (same RETs stub, different MOV Rn).
+empty: [E108DB00, E004DB00]
 path: E7F8XXXXDB00
 pathAt: 2
 # https://s4wiki.com/wiki/Tuning#ESKONF
 # 00 installed, 11 skip, 10 special, 55 the output-stage IC is absent.
-values: "00 installed; 11 skip; 10 special; 55 absent IC"
+# Comment cells: name, XX = skip/empty (11), ?? = unnamed non-empty handler.
+values: "00 installed; 11 skip=XX; 10 special; 55 absent IC; ??=unnamed"
 # 07K906032B loads the same record through D4 4D / D4 5D.
 also:
   pattern: 00FE5C1F00DFD44DXXXXD45DXXXX
@@ -24,17 +26,18 @@ also:
 # handler sits on this image. The first needle that matches the handler wins.
 # The note is the 551M def token. EV stores a per-output word, not ti_ev
 # and not zwoutar, so it has no cylinder index.
+# 07K twins use E6FC / 74FC and wider CMP immediates (2D2X for TEV).
 names:
   # N80
-  - {name: TEV, pattern: 48C12D0848C22D2048C32D20}
+  - {name: TEV, pattern: 48C12D0848C22DXX48C32DXX}
   # J17
   - {name: EKP, pattern: F2FD52FE}
   # J299
-  - {name: SLP, pattern: 48C12D0748C22D0948C32D0948C42D090D0CE08474F4XXXX0D080FXX0D060EXX0D04E6F4F7FF}
-  # N75
+  - {name: SLP, pattern: 48C12D0748C22D0948C32D0948C42D090D0C}
+  # N75 (mid-40; 07K NA often has no wastegate row)
   - {name: LDR, pattern: E6F4FDFF}
-  # V144. No 1.8T row.
-  - {name: AKF, pattern: 48C12D0748C22D0A48C32D0A48C42D0A0D0DE6F40004}
-  # No 1.8T row.
-  - {name: HSH2, pattern: 48C12D0748C22D0A48C32D0A48C42D0A0D0DE6F40020}
+  # V144. No 1.8T row. E6F4/E6FC.
+  - {name: AKF, pattern: 48C12D0748C22D0A48C32D0A48C42D0A0D0DE6FX0004}
+  # No 1.8T / no 07K row with bit 0x20.
+  - {name: HSH2, pattern: 48C12D0748C22D0A48C32D0A48C42D0A0D0DE6FX0020}
   - {name: EV, pattern: 48C12D0B48C2EA20}

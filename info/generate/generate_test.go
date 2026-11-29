@@ -481,3 +481,29 @@ func TestScaleFlag(t *testing.T) {
 		}
 	}
 }
+
+// 23g K/Q: STV10LDSW body is after LDRQ1ST; the add gap is not a packed X
+// (plans/info/stv10ldsw-23g.md).
+func TestSTV10LDSW23gOrdinal(t *testing.T) {
+	for _, stem := range []string{"8D0907551K-0001.bin", "8D0907551Q-0001.bin"} {
+		path := filepath.Join("..", "..", "ecu-corpus", "images", "8D0907551", stem)
+		img, err := os.ReadFile(path)
+		if err != nil {
+			t.Skip(err)
+		}
+		res, err := Generate(Options{Image: img, ImageName: stem, Scale: "off"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m *record.Map
+		for i := range res.Maps {
+			if res.Maps[i].Name == "STV10LDSW" {
+				m = &res.Maps[i]
+				break
+			}
+		}
+		if m == nil || opcode.FileOffset(m.Addr) != 0x1E46E || m.Cols != 10 || m.X != nil {
+			t.Fatalf("%s locate %+v", stem, m)
+		}
+	}
+}
