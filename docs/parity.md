@@ -55,9 +55,9 @@ open and block are the names that did not hit. `absent` is listed for this layou
 ### What `--submit` writes
 
 - Stamp digests cover the document without `stamp` (`stamp.tool` alone does not change the file). An identical row is still stored when digests differ (`forced`); origin stays.
-- Stored objects keep previous conversion, units, and layout. A raw value (factor 1, no offset, no units) takes the agreed DAMOS/A2L conversion for that name, role, and width (`config/units.yaml`). Clock names take the image clock factor. `_1_A` with no sample takes `_0_A` for that role and width.
+- Stored objects keep previous conversion and units. Handmade and detected take the locator shape, storage, and axes. A raw value (factor 1, no offset, no units) takes the agreed DAMOS/A2L conversion for that name, role, and width (`config/units.yaml`). Clock names take the image clock factor. `_1_A` with no sample takes `_0_A` for that role and width.
 - Description becomes the name table; comment becomes the locating needle. Low body confidence appends a short phrase after the needle. Missing axes add `missing x axis` / `missing y axis`. Expected but missing scales add `no scale` / `no x scale` / `no y scale` (codewords, config bytes, and error classes never get a scale note).
-- Detected packs apply agreed scales before those notes. Handmade packs keep a non-empty comment. DAMOS and A2L keep conversion, units, and layout. A units.yaml radix is still written, and precision with it, when that display differs.
+- Detected packs apply agreed scales before those notes. A non-empty ESKONF comment replaces the stored one. Other handmade comments stay. DAMOS and A2L keep conversion, units, and layout. A units.yaml radix is still written, and precision with it, when that display differs.
 - Replacing a handmade file records it as `reference` (`except` from `config/sets.yaml`). `verified` and an existing `reference` carry over on detected regenerate.
 
 ### status

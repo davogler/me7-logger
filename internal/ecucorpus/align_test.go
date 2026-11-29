@@ -8,11 +8,12 @@ import (
 
 	"go.nyet.org/xdfkit/api"
 	"go.nyet.org/xdfkit/canon"
+	"go.nyet.org/xdfkit/lint"
 	"go.nyet.org/xdfkit/model"
 
 	"go.nyet.org/me7-logger/info/generate"
-	"go.nyet.org/me7-logger/internal/ecucorpus"
 	"go.nyet.org/me7-logger/info/xdf"
+	"go.nyet.org/me7-logger/internal/ecucorpus"
 )
 
 // corpusCheckout is ../ecu-corpus beside this module when that manifest
@@ -65,7 +66,7 @@ func TestLocatedAligned(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rep, err := api.Lint(b, api.LintRequest{Image: img})
+		rep, err := api.Lint(b, api.LintRequest{Image: img, Family: axisFamily(c.Family(name))})
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 			continue
@@ -86,6 +87,19 @@ func TestLocatedAligned(t *testing.T) {
 		t.Fatal("no images")
 	}
 	t.Logf("%d images, other rules %v", n, other)
+}
+
+// axisFamily is the lint storage family for a corpus family. ME7.4.4 leaves
+// the Bosch family field blank, so lint cannot read it from the image.
+func axisFamily(fam string) string {
+	switch {
+	case strings.HasPrefix(fam, "ME7"):
+		return lint.ME7
+	case strings.HasPrefix(fam, "M3."), strings.HasPrefix(fam, "M5."):
+		return lint.M3
+	default:
+		return ""
+	}
 }
 
 func locatedModel(t *testing.T, c *ecucorpus.Corpus, name string) (*model.Model, []string) {

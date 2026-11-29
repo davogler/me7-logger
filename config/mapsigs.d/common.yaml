@@ -28,17 +28,19 @@ mapsigs:
 # single-check 2804 row — that pattern is a prefix. Do not XX the dual: HF
 # repeats one word twice, and add -8 would miss.
 # 22N T/AA. Bytes 8 and 10 (110D/130D); before 510D — that hit is empty 0x80.
-- {name: ESKONF, pattern: 8880887088602804F3F8110D47F855003D06F3F8130D47F85500, at: 10, add: -8}
-- {name: ESKONF, pattern: 510DBD0C8D0CXXXX8711E310, at: 6}
+# slots: one row per handler-table record, one column. The length is that
+# table. It is not a constant in storage.yaml.
+- {name: ESKONF, pattern: 8880887088602804F3F8110D47F855003D06F3F8130D47F85500, at: 10, add: -8, slots: true}
+- {name: ESKONF, pattern: 510DBD0C8D0CXXXX8711E310, at: 6, slots: true}
 # 22m G/N. Bytes 8 and 10 (890C/8B0C).
-- {name: ESKONF, pattern: 8880887088602804F3F8890C47F855003D06F3F88B0C47F85500, at: 10, add: -8}
+- {name: ESKONF, pattern: 8880887088602804F3F8890C47F855003D06F3F88B0C47F85500, at: 10, add: -8, slots: true}
 # 23g K/Q then F.
-- {name: ESKONF, pattern: 8880887088602804F3F8780B47F855003D06F3F87A0B47F85500, at: 10, add: -8}
-- {name: ESKONF, pattern: 8880887088602804F3F8930B47F855003D06F3F8950B47F85500, at: 10, add: -8}
+- {name: ESKONF, pattern: 8880887088602804F3F8780B47F855003D06F3F87A0B47F85500, at: 10, add: -8, slots: true}
+- {name: ESKONF, pattern: 8880887088602804F3F8930B47F855003D06F3F8950B47F85500, at: 10, add: -8, slots: true}
 # Single 0x55 check with 2804. The compared byte is the start.
-- {name: ESKONF, pattern: 8880887088602804F3F8XXXX47F85500, at: 10}
+- {name: ESKONF, pattern: 8880887088602804F3F8XXXX47F85500, at: 10, slots: true}
 # Single 0x55 check without 2804.
-- {name: ESKONF, pattern: 888088708860F3F8XXXX47F85500, at: 8}
+- {name: ESKONF, pattern: 888088708860F3F8XXXX47F85500, at: 8, slots: true}
 - {name: KLDMASRL, pattern: C2F4XXXX66F480002D034AXXXXXX0D01XXXXF3F8XXXXF7F8XXXX8AXX1C, add: 9, cols: 5}
 - {name: KLDMASRL, pattern: 060242F474359D02XXXX0D0FF2F46A9D, at: 8, cols: 5}
 - {name: MLHFM, pattern: 7C145C14D454XXXXXXXXXXXXF2XXXXXXXXXXXXXXXXXXXXXXXXXXXXFF, at: 6}

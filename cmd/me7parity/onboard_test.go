@@ -527,16 +527,42 @@ func TestMergeKeptRelayout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := 0
-		if origin == "detected" {
-			want = 16
-		}
-		if merged.Objects[0].Data.Bits != want || merged.Objects[1].Data.Bits != 0 {
+		if merged.Objects[0].Data.Bits != 16 || merged.Objects[1].Data.Bits != 16 {
 			t.Fatalf("%s: %+v %+v", origin, merged.Objects[0].Data, merged.Objects[1].Data)
 		}
-		if n := corrections(prev, merged); n != want/16 {
+		if n := corrections(prev, merged); n != 2 {
 			t.Fatalf("%s: corrections %d", origin, n)
 		}
+	}
+}
+
+func TestMergeKeptESKONFComment(t *testing.T) {
+	prev := modelOf(pubObj("ESKONF", 0x100, 1, "-"), pubObj("KFZW", 0x200, 0.75, "grad KW"))
+	prev.Provenance = &model.Provenance{Origin: "handmade"}
+	prev.Objects[0].Comment = "N80"
+	prev.Objects[0].Rows, prev.Objects[0].Cols, prev.Objects[0].Shape = 1, 7, "1d"
+	prev.Objects[1].Comment = "1/2"
+	loc := modelOf(pubObj("ESKONF", 0x100, 1, ""), pubObj("KFZW", 0x200, 1, ""))
+	loc.Objects[0].Comment = "Byte0 TEV"
+	loc.Objects[0].Rows, loc.Objects[0].Cols, loc.Objects[0].Shape = 12, 1, "2d"
+	merged, err := mergeKept(prev, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	es, zw := merged.Objects[0], merged.Objects[1]
+	if es.Comment != "Byte0 TEV" || es.Rows != 12 || es.Cols != 1 || es.Shape != "2d" || es.Value.Units != "-" {
+		t.Fatalf("eskonf %+v", es)
+	}
+	if zw.Comment != "1/2" || zw.Value.Units != "grad KW" {
+		t.Fatalf("kept %+v", zw)
+	}
+	loc.Objects[0].Comment = ""
+	kept, err := mergeKept(prev, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Objects[0].Comment != "N80" {
+		t.Fatalf("empty locator comment %q", kept.Objects[0].Comment)
 	}
 }
 

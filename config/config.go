@@ -24,7 +24,7 @@ import (
 	"go.nyet.org/me7-logger/needle"
 )
 
-//go:embed units.yaml needles.yaml measurements.yaml catalog aliases.yaml maps.yaml signatures.yaml mapsigs.d/*.yaml categories.json descriptions.yaml sets.yaml storage.yaml layouts.yaml layouts-priority.yaml mapsig-shards.yaml
+//go:embed units.yaml needles.yaml measurements.yaml catalog aliases.yaml maps.yaml signatures.yaml mapsigs.d/*.yaml categories.json descriptions.yaml sets.yaml storage.yaml layouts.yaml layouts-priority.yaml mapsig-shards.yaml eskonf.yaml
 var embedded embed.FS
 
 const (
@@ -48,6 +48,8 @@ const (
 	// common.yaml is always first; other shards follow mapsig-shards.yaml
 	// for the image's layout block, or every shard when the block is unknown.
 	MapSigDir = "mapsigs.d"
+	// ESKONFFile is the dispatcher needle for the end-stage handler table.
+	ESKONFFile = "eskonf.yaml"
 	// CategoriesFile is the corpus category table, copied by make corpus-bump.
 	CategoriesFile = "categories.json"
 	// SetsFile is the map set list, sets.yaml.

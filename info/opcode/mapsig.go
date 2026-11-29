@@ -46,6 +46,8 @@ type MapHit struct {
 	// YOrd and Bits are the MapSig fields.
 	YOrd bool
 	Bits int
+	// slots is a row whose length is the ESKONF handler table.
+	slots bool
 	// Pattern is the row that stored the name: its pattern, or an anchor
 	// row's anchor and add.
 	Pattern string
@@ -67,7 +69,7 @@ func MapAddrs(img []byte, dpp [4]uint16, rows []MapSig) []MapHit {
 // finder splices into its pattern. known is not overwritten. A map located
 // here can be spliced into a later row.
 func MapHits(img []byte, dpp [4]uint16, doc SigDoc, known map[string]uint32) []MapHit {
-	return mapHits(img, dpp, doc.Maps, known, func(id string) (string, bool) {
+	hits := mapHits(img, dpp, doc.Maps, known, func(id string) (string, bool) {
 		set, ok := doc.Calls[id]
 		if !ok || len(img) == 0 {
 			return "", false
@@ -78,6 +80,19 @@ func MapHits(img []byte, dpp [4]uint16, doc SigDoc, known map[string]uint32) []M
 		}
 		return callPat(word), true
 	})
+	n := 0
+	for i := range hits {
+		if !hits[i].slots {
+			continue
+		}
+		if n == 0 {
+			n = ESKONFRows(img, dpp, doc.ESKONF)
+		}
+		if n > 0 {
+			hits[i].Rows, hits[i].Cols, hits[i].Plain, hits[i].YOrd = n, 1, true, true
+		}
+	}
+	return hits
 }
 
 func mapHits(img []byte, dpp [4]uint16, rows []MapSig, known map[string]uint32, slot func(string) (string, bool)) []MapHit {
@@ -109,7 +124,7 @@ func mapHits(img []byte, dpp [4]uint16, rows []MapSig, known map[string]uint32, 
 			Name: name, Addr: addr, Header: header,
 			Rows: row.Rows, Cols: row.Cols, XBits: row.XBits, YBits: row.YBits,
 			XRam: xram, YRam: yram, Plain: row.Plain, YOrd: row.YOrd, Bits: row.Bits,
-			Pattern: rowLabel(row),
+			slots: row.Slots, Pattern: rowLabel(row),
 		})
 		return true
 	}

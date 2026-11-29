@@ -96,6 +96,9 @@ type MapSig struct {
 	// Also is a copy made by an also entry. Its add is measured from the
 	// first name's pointer, so that pointer is not a header in front of it.
 	Also bool
+	// Slots is an ESKONF row. Its row count is the handler table, one
+	// record per row, and the map is one column.
+	Slots bool
 	// Code is a fault code word. The address is Anchor plus the path of the
 	// first Index word that holds it, four words to a path, path 0 skipped.
 	// Count is a pattern in this row's window whose immediate plus one is
@@ -106,10 +109,13 @@ type MapSig struct {
 }
 
 // SigDoc is the signature list and the call-slot words it references.
+// ESKONF is the dispatcher record. A slots row takes its row count from that
+// table. It is not part of the mapsig yaml.
 type SigDoc struct {
-	Rows  []Sig
-	Maps  []MapSig
-	Calls map[string]CallWords
+	Rows   []Sig
+	Maps   []MapSig
+	Calls  map[string]CallWords
+	ESKONF ESKONFSig
 }
 
 // SigAt is another name stored from the same hit.
@@ -161,6 +167,7 @@ type mapSigDraft struct {
 	Code     string  `yaml:"code"`
 	Index    string  `yaml:"index"`
 	Count    string  `yaml:"count"`
+	Slots    bool    `yaml:"slots"`
 	Also     []struct {
 		Name string `yaml:"name"`
 		Add  int    `yaml:"add"`
@@ -389,7 +396,7 @@ func parseSigDoc(b []byte) (SigDoc, error) {
 			XAt: d.XAt, YAt: d.YAt, YOrd: d.YOrd, Bits: d.Bits, Table: d.Table, XTable: d.XTable, YTable: d.YTable,
 			Open: d.Open, First: d.First, Single: d.Single, Absent: d.Absent, Plain: d.Plain,
 			Frame: d.Frame, Far: d.Far, Deref: d.Deref, DerefAt: d.DerefAt, DerefFar: d.DerefFar,
-			Index: d.Index, Count: d.Count,
+			Index: d.Index, Count: d.Count, Slots: d.Slots,
 		}
 		if d.From != "" {
 			v, err := parseHex(d.From)

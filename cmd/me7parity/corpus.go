@@ -190,9 +190,7 @@ func cmdCorpus(args []string) error {
 				item.reason = reason
 			case hasShort(notes) && (moves > 0 || added > 0):
 				item.merged = applyMoves(prev, loc, notes)
-				if isAuto(prev) {
-					relayout(item.merged, loc)
-				}
+				relayout(item.merged, loc)
 				item.keepOrigin = true
 				delta = partialDelta(moves, added)
 				item.reason = reason + ", " + delta
@@ -217,7 +215,7 @@ func cmdCorpus(args []string) error {
 					delta = fmt.Sprintf("~%d", n)
 				}
 			}
-			if item.reason != "" && !item.keepOrigin && isAuto(prev) {
+			if item.reason != "" && !item.keepOrigin {
 				r := relayout(clearedCopy(prev), loc)
 				finishScales(r, item.conf, expect)
 				if n := corrections(prev, r); n > 0 {
@@ -888,13 +886,13 @@ func corrections(prev, merged *model.Model) int {
 	return n
 }
 
-// mergeKept folds the located model into the previous pack. Conversion,
-// units, and layout stay on the previous object. The description comes from
-// the located model. On an auto pack the comment is replaced too; on a
-// manual pack an existing comment is kept. When both pedal variants are
-// located, the plain name is dropped and the variants take its category. A
-// variant already in the pack keeps its conversion. In an auto pack, an
-// object still in raw located form takes the located layout.
+// mergeKept folds the located model into the previous pack. Conversion
+// and units stay on the previous object. The description comes from the
+// located model. On an auto pack the comment is replaced too; on a manual
+// pack an existing comment is kept, except a non-empty ESKONF comment.
+// When both pedal variants are located, the plain name is dropped and the
+// variants take its category. A variant already in the pack keeps its
+// conversion. Shape, storage, and axes come from the located object.
 func mergeKept(prev, located *model.Model) (*model.Model, error) {
 	drop, stamp := pedalPlan(prev, located)
 	base := withoutKeys(prev, drop)
@@ -909,9 +907,7 @@ func mergeKept(prev, located *model.Model) (*model.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	if isAuto(prev) {
-		relayout(out, located)
-	}
+	relayout(out, located)
 	for _, o := range out.Objects {
 		cats, ok := stamp[objKey(o)]
 		if !ok {
@@ -1084,13 +1080,19 @@ func (e scaleExpect) scale(name, role string, bits int) bool {
 	return e != nil && e[expectKey(name, role, bits)]
 }
 
-// relayout gives each object of out that has a raw value the shape,
-// storage, and axes of the located object with its key and address.
+// relayout gives each object of out the shape, storage, and axes of the
+// located object with its key and address. A non-empty ESKONF comment
+// replaces the stored one. Other comments stay.
 func relayout(out, located *model.Model) *model.Model {
 	at := byKeyAddr(located)
 	for _, o := range out.Objects {
-		if src := at[keyAddr{objKey(o), o.Address}]; src != nil && rawValue(o) {
-			o.Shape, o.Rows, o.Cols, o.Data, o.X, o.Y = src.Shape, src.Rows, src.Cols, src.Data, src.X, src.Y
+		src := at[keyAddr{objKey(o), o.Address}]
+		if src == nil {
+			continue
+		}
+		o.Shape, o.Rows, o.Cols, o.Data, o.X, o.Y = src.Shape, src.Rows, src.Cols, src.Data, src.X, src.Y
+		if objKey(o) == "ESKONF" && src.Comment != "" {
+			o.Comment = src.Comment
 		}
 	}
 	return out

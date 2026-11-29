@@ -54,7 +54,31 @@ func Model(maps []record.Map, image []byte, title string) (m *model.Model, confl
 	conflicts = append(conflicts, aligned(m, image, pat)...)
 	conflicts = append(conflicts, fitRecord(m, image, pat, fromCall)...)
 	signAxes(m, image)
+	noteESKONF(m, image)
 	return m, conflicts
+}
+
+// noteESKONF writes the 2-bit slot legend onto ESKONF. The dispatcher
+// needle is config data. An image that does not carry it keeps the comment.
+func noteESKONF(m *model.Model, image []byte) {
+	b, err := config.Read("", config.ESKONFFile)
+	if err != nil {
+		return
+	}
+	sig, err := opcode.ParseESKONF(b)
+	if err != nil {
+		return
+	}
+	dpp, _, _ := opcode.FindDPP(image)
+	text := opcode.ESKONFComment(opcode.ESKONFSlots(image, dpp, sig), sig)
+	if text == "" {
+		return
+	}
+	for _, o := range m.Objects {
+		if o != nil && o.ID == "ESKONF" {
+			o.Comment = text
+		}
+	}
 }
 
 func withPat(o *model.Object, pat map[string]string, s string) string {

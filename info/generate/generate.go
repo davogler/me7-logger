@@ -253,6 +253,15 @@ func Generate(opt Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	eskBody, err := config.Read("", config.ESKONFFile)
+	if err != nil {
+		return nil, err
+	}
+	esk, err := opcode.ParseESKONF(eskBody)
+	if err != nil {
+		return nil, err
+	}
+	sigs.ESKONF = esk
 	keep(opcode.ApplySigs(opt.Image, dpp, known, sigs))
 	locatedMaps := interp.Locate(opt.Image, ns, dpp, calls)
 	res.Maps = mergeMaps(opt.Image, dpp, locatedMaps, opcode.MapHits(opt.Image, dpp, sigs, known))

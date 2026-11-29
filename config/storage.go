@@ -47,7 +47,7 @@ func Storage(name, part string) (Cell, bool) {
 		return Cell{}, false
 	}
 	if hit.Unsized {
-		return Cell{Bits: hit.Bits, Signed: hit.Signed, XSigned: hit.XSigned}, true
+		return Cell{Bits: hit.Bits, Signed: hit.Signed, Ordinal: hit.Ordinal, XSigned: hit.XSigned}, true
 	}
 	return Cell{hit.Bits, hit.Signed, max(hit.Rows, 1), max(hit.Cols, 1), hit.Ordinal, hit.XSigned}, true
 }
@@ -207,6 +207,12 @@ func BuildStorage(dir string) ([]byte, error) {
 	sort.Strings(names)
 	var all []storeRow
 	for _, n := range names {
+		// ESKONF length is the handler table in the image. The defs do not
+		// agree, and a fixed row count here would win over that table.
+		if n == "ESKONF" {
+			all = append(all, storeRow{Name: n, Bits: 8, Ordinal: true})
+			continue
+		}
 		cells := by[n]
 		st, okS := majority(cells, func(c Cell) Cell { return Cell{Bits: c.Bits, Signed: c.Signed} })
 		base, okD := majority(cells, func(c Cell) Cell { return Cell{Rows: c.Rows, Cols: c.Cols, Ordinal: c.Ordinal} })
