@@ -5,7 +5,7 @@ go 1.26.4
 require (
 	github.com/spf13/pflag v1.1.0
 	go.bug.st/serial v1.8.0
-	go.nyet.org/xdfkit v0.1.5-0.20261129194107-cf78db901e9f
+	go.nyet.org/xdfkit v0.1.5-0.20261129231314-a862b117e087
 	gopkg.in/yaml.v3 v3.0.1
 )
 

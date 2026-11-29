@@ -156,7 +156,8 @@ units:
 - {bits: 8, unit: "V", factor: 5/256, precision: 4, maps: true, y: [KFMPED_UM]}
 - {bits: 8, unit: "V", factor: 22/312.5, precision: 4, maps: true, x: [TVUB]}
 - {bits: 8, unit: "cm^3/min", factor: 390/128, precision: 2, maps: true, z: [KVB]}
-- {bits: 8, unit: "dez", factor: 1, maps: true, z: [CDHSH, CDLSH, CDTES]}
+- {bits: 8, unit: "dez", factor: 1, maps: true, z: [
+    CDHSH, CDHSV, CDLDP, CDLSH, CDSLVE, CDTANKL, CDTES]}
 - {bits: 8, unit: "grad KW", factor: -3/4, precision: 4, maps: true, z: [
     DWKRMSN, KRFKLN], y: [
     KFLAMKRL]}

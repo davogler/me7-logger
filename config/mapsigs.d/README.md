@@ -7,12 +7,13 @@ every shard. `config.SelectMapSigs` returns that list; generate stores it on
 `Result.MapShards`. Within the selected set, rows run in file order then top
 to bottom; the first row that stores a name wins.
 
-Shard names match layout blocks (`24bcd.yaml`, `23g.yaml`, …). `family.yaml`
-holds cross-layout finder rows (old mid-40-24bcd); the manifest runs it
-before layout-specific shards so shared finders still win first. A block that
-needs a second file uses a layout-prefixed suffix (`24bcd-nl-lp-cb.yaml`),
-listed after the base in the manifest. Do not reorder rows inside a shard,
-and do not cut inside a pattern list or `also` group.
+Shard names match layout blocks (`24bcd.yaml`, `23g.yaml`, `22m.yaml`, …).
+`family.yaml` holds cross-layout finder rows (old mid-40-24bcd); the manifest
+runs it before layout-specific shards so shared finders still win first. A
+block that needs a second file uses a layout-prefixed suffix
+(`24bcd-nl-lp-cb.yaml`), listed after the base in the manifest. Do not reorder
+rows inside a shard, and do not cut inside a pattern list or `also` group.
+`22m.yaml` / `24m.yaml` hold emissions CD/CLA table anchors for those blocks.
 
 ```
 # Byte patterns that locate a calibration map, curve, or scalar in flash.

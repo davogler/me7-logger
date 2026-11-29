@@ -1,0 +1,12 @@
+# 22m emissions pack (M handmade / G DAMOS). Table needles; CDSLVE stays absent.
+mapsigs:
+# CWKONABG at add 9. Covers M/G (…XX01…) and L/S/T (…XX05…).
+- {name: cwkon_22m, pattern: XX01010002000000XXXX0033, table: true, add: 9}
+- {name: CDHSV, anchor: cwkon_22m, add: -25}
+- {name: CDTANKL, anchor: cwkon_22m, add: -8}
+# CLAHSH body. Offsets match G DAMOS; M flash shares the slots.
+- {name: cla_22m, pattern: 03030303030303030313131313131300, table: true}
+- {name: CLALDP, anchor: cla_22m, add: 33}
+- {name: CLASLV, anchor: cla_22m, add: 75}
+- {name: CLASLVE, anchor: cla_22m, add: 77}
+- {name: CLATES, anchor: cla_22m, add: 84}

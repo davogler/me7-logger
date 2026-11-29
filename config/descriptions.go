@@ -25,7 +25,12 @@ func Description(name string) string {
 // Codeword reports a hex bitmap. It has no conversion.
 func Codeword(name string) bool {
 	d := strings.ToLower(Description(name))
-	return strings.Contains(d, "codeword") || strings.Contains(d, "codewort") || strings.Contains(d, "code word")
+	for _, s := range []string{"codeword", "codewort", "codewert", "code word"} {
+		if strings.Contains(d, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // Bitmap is a raw byte: a codeword, a configuration byte, or an error class.

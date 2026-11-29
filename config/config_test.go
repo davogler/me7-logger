@@ -101,7 +101,7 @@ func TestShippedSignatures(t *testing.T) {
 	// Stable sequence of expanded mapsig rows (name|pattern). Catches
 	// accidental mapsig edits/reorders; bump with go test ./config -update
 	// after an intentional mapsigs.d change.
-	const want = "b0763ec096e2611650db59bbf9671dcb4f31da6d53bd80017c503a13df0eb340"
+	const want = "d5b91d896fe84e82c1043800a822f0f893c80260891e4c48b6eafe21d24d28dc"
 	if got == want {
 		return
 	}

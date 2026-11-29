@@ -887,12 +887,13 @@ func corrections(prev, merged *model.Model) int {
 }
 
 // mergeKept folds the located model into the previous pack. Conversion
-// and units stay on the previous object. The description comes from the
-// located model. On an auto pack the comment is replaced too; on a manual
-// pack an existing comment is kept, except a non-empty ESKONF comment.
-// When both pedal variants are located, the plain name is dropped and the
-// variants take its category. A variant already in the pack keeps its
-// conversion. Shape, storage, and axes come from the located object.
+// and units stay on the previous object and on axes that already existed.
+// The description comes from the located model. On an auto pack the
+// comment is replaced too; on a manual pack an existing comment is kept,
+// except a non-empty ESKONF comment. When both pedal variants are
+// located, the plain name is dropped and the variants take its category.
+// A variant already in the pack keeps its conversion. Shape, storage,
+// and axis addresses come from the located object.
 func mergeKept(prev, located *model.Model) (*model.Model, error) {
 	drop, stamp := pedalPlan(prev, located)
 	base := withoutKeys(prev, drop)
@@ -1080,8 +1081,11 @@ func (e scaleExpect) scale(name, role string, bits int) bool {
 	return e != nil && e[expectKey(name, role, bits)]
 }
 
-// relayout gives each object of out the shape, storage, and axes of the
-// located object with its key and address. A non-empty ESKONF comment
+// relayout gives each object of out the shape, storage, and axis addresses
+// of the located object with its key and address. Previous conversion,
+// units, precision, and view stay on axes that already existed. A new
+// axis keeps the locator scale without min/max. Wrong handmade scales are
+// fixed in the handmade def, not here. A non-empty ESKONF comment
 // replaces the stored one. Other comments stay.
 func relayout(out, located *model.Model) *model.Model {
 	at := byKeyAddr(located)
@@ -1090,12 +1094,79 @@ func relayout(out, located *model.Model) *model.Model {
 		if src == nil {
 			continue
 		}
-		o.Shape, o.Rows, o.Cols, o.Data, o.X, o.Y = src.Shape, src.Rows, src.Cols, src.Data, src.X, src.Y
+		o.Shape, o.Rows, o.Cols, o.Data = src.Shape, src.Rows, src.Cols, src.Data
+		o.X = takeAxis(o.X, src.X)
+		o.Y = takeAxis(o.Y, src.Y)
 		if objKey(o) == "ESKONF" && src.Comment != "" {
 			o.Comment = src.Comment
 		}
 	}
 	return out
+}
+
+// takeAxis is the located axis with previous value and view when prev
+// existed. A brand-new axis keeps the locator scale; bit-span min/max
+// are dropped later by stripDefaultLimits.
+func takeAxis(prev, src *model.Axis) *model.Axis {
+	if src == nil {
+		return nil
+	}
+	out := *src
+	if src.Data != nil {
+		d := *src.Data
+		out.Data = &d
+	}
+	if src.Address != nil {
+		a := *src.Address
+		out.Address = &a
+	}
+	if prev != nil {
+		out.Value = prev.Value
+		out.View = prev.View
+	}
+	return &out
+}
+
+// stripDefaultLimits drops min/max that are only an undocumented full raw
+// cell span (e.g. 2^20-wide). Spans from units.yaml stay and are propagated
+// by ApplyScales / Conversion.
+func stripDefaultLimits(m *model.Model) {
+	if m == nil {
+		return
+	}
+	for _, o := range m.Objects {
+		if o == nil {
+			continue
+		}
+		name := objKey(o)
+		stripDefaultValue(&o.Value, o.Data, name, "z")
+		for _, a := range []struct {
+			ax   *model.Axis
+			role string
+		}{{o.X, "x"}, {o.Y, "y"}} {
+			if a.ax == nil {
+				continue
+			}
+			d := o.Data
+			if a.ax.Data != nil {
+				d = *a.ax.Data
+			}
+			stripDefaultValue(&a.ax.Value, d, name, a.role)
+		}
+	}
+}
+
+func stripDefaultValue(v *model.Value, d model.Data, name, role string) {
+	if v == nil || v.Min == nil || v.Max == nil {
+		return
+	}
+	if config.KeepLimits(name, role, d.Bits, v.Units, *v.Min, *v.Max) {
+		return
+	}
+	lo, hi, ok := model.Limits(v.Conversion, d)
+	if ok && *v.Min == lo && *v.Max == hi {
+		v.Min, v.Max = nil, nil
+	}
 }
 
 type keyAddr struct {
@@ -1586,6 +1657,7 @@ func writePublished(path string, m *model.Model, keepOrigin bool, ref *model.Ref
 		return fmt.Errorf("%s: no located maps", path)
 	}
 	config.ApplyDisplay(m)
+	stripDefaultLimits(m)
 	if !keepOrigin {
 		p := model.Provenance{Format: "image"}
 		if m.Provenance != nil {

@@ -542,9 +542,21 @@ func TestMergeKeptESKONFComment(t *testing.T) {
 	prev.Objects[0].Comment = "N80"
 	prev.Objects[0].Rows, prev.Objects[0].Cols, prev.Objects[0].Shape = 1, 7, "1d"
 	prev.Objects[1].Comment = "1/2"
+	lo, hi := 0.0, 100.0
+	prev.Objects[1].X = &model.Axis{
+		Source: "image",
+		Value:  model.Value{Units: "Upm", Conversion: model.Conversion{Factor: 40}, Precision: 1},
+		View:   model.View{Radix: 10},
+	}
 	loc := modelOf(pubObj("ESKONF", 0x100, 1, ""), pubObj("KFZW", 0x200, 1, ""))
 	loc.Objects[0].Comment = "Byte0 TEV"
 	loc.Objects[0].Rows, loc.Objects[0].Cols, loc.Objects[0].Shape = 12, 1, "2d"
+	addr := model.Addr(0x300)
+	loc.Objects[1].X = &model.Axis{
+		Source:  "image",
+		Address: &addr,
+		Value:   model.Value{Units: "%", Conversion: model.Conversion{Factor: 0.75}, Min: &lo, Max: &hi},
+	}
 	merged, err := mergeKept(prev, loc)
 	if err != nil {
 		t.Fatal(err)
@@ -556,6 +568,12 @@ func TestMergeKeptESKONFComment(t *testing.T) {
 	if zw.Comment != "1/2" || zw.Value.Units != "grad KW" {
 		t.Fatalf("kept %+v", zw)
 	}
+	if zw.X == nil || zw.X.Address == nil || *zw.X.Address != addr {
+		t.Fatalf("axis addr %+v", zw.X)
+	}
+	if zw.X.Value.Units != "Upm" || zw.X.Value.Conversion.Factor != 40 || zw.X.View.Radix != 10 {
+		t.Fatalf("axis value %+v view %+v", zw.X.Value, zw.X.View)
+	}
 	loc.Objects[0].Comment = ""
 	kept, err := mergeKept(prev, loc)
 	if err != nil {
@@ -563,6 +581,55 @@ func TestMergeKeptESKONFComment(t *testing.T) {
 	}
 	if kept.Objects[0].Comment != "N80" {
 		t.Fatalf("empty locator comment %q", kept.Objects[0].Comment)
+	}
+}
+
+func TestStripDefaultLimits(t *testing.T) {
+	ptr := func(f float64) *float64 { return &f }
+	m := modelOf(pubObj("KRALH", 0x100, 0.75, "%"))
+	m.Objects[0].Data = model.Data{Bits: 8}
+	m.Objects[0].Value.Min, m.Objects[0].Value.Max = ptr(0), ptr(100)
+	m.Objects[0].X = &model.Axis{
+		Data:  &model.Data{Bits: 8},
+		Value: model.Value{Units: "Upm", Conversion: model.Conversion{Factor: 40}, Min: ptr(0), Max: ptr(10200)},
+	}
+	m.Objects[0].Y = &model.Axis{
+		Data:  &model.Data{Bits: 16},
+		Value: model.Value{Units: "U/min", Conversion: model.Conversion{Factor: 0.25}, Min: ptr(0), Max: ptr(16383.75)},
+	}
+	m.Objects = append(m.Objects, pubObj("OTHER", 0x200, 0.75, "%"))
+	m.Objects[1].Data = model.Data{Bits: 8}
+	m.Objects[1].Value.Min, m.Objects[1].Value.Max = ptr(0), ptr(191.25)
+	m.Objects = append(m.Objects, pubObj("WIDE", 0x300, 1, "-"))
+	m.Objects[2].Data = model.Data{Bits: 20}
+	m.Objects[2].Value.Min, m.Objects[2].Value.Max = ptr(0), ptr(float64((1<<20)-1))
+	m.Objects = append(m.Objects, pubObj("TMNSMN", 0x400, 0.75, "Grad C"))
+	m.Objects[3].Data = model.Data{Bits: 8}
+	m.Objects[3].Value.Conversion.Offset = -48
+	m.Objects[3].Value.Min, m.Objects[3].Value.Max = ptr(-48), ptr(143.25)
+	stripDefaultLimits(m)
+	for _, tc := range []struct {
+		name string
+		v    model.Value
+		lo   *float64
+		hi   float64
+	}{
+		{"%", m.Objects[0].Value, ptr(0), 100},
+		{"Upm", m.Objects[0].X.Value, ptr(0), 10200},
+		{"U/min", m.Objects[0].Y.Value, ptr(0), 16383.75},
+		{"Grad C", m.Objects[3].Value, ptr(-48), 143.25},
+		{"bit-span %", m.Objects[1].Value, nil, 0},
+		{"2^20", m.Objects[2].Value, nil, 0},
+	} {
+		if tc.lo == nil {
+			if tc.v.Min != nil || tc.v.Max != nil {
+				t.Fatalf("%s kept %+v", tc.name, tc.v)
+			}
+			continue
+		}
+		if tc.v.Min == nil || *tc.v.Min != *tc.lo || tc.v.Max == nil || *tc.v.Max != tc.hi {
+			t.Fatalf("%s %+v want %v..%v", tc.name, tc.v, *tc.lo, tc.hi)
+		}
 	}
 }
 

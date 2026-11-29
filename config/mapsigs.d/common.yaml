@@ -360,3 +360,6 @@ mapsigs:
 - {name: KFFWL_0_A, pattern: C2F4XXXX68412D06C0E45C14C2F5XX0F, add: 1, rows: 12, cols: 12, xat: -124, yat: -118}
 # M's TABGSS call. Page 0702, the 42 F4 word. TABGSS2 is two bytes later.
 - {name: TABGSS, pattern: '0D08F2F4[00/81][94/F4]D740070242F4[04/05][03/C7]FD01', at: 12, also: [{name: TABGSS2, add: 2}]}
+# CWGC (Getriebe-Codierung CAN). G/N twin; misses manual 551M. AT-coding signal.
+- {name: cwgc_b, pattern: 010F0045050A0F64, table: true, add: 1}
+- {name: CWGC, anchor: cwgc_b, add: 0}

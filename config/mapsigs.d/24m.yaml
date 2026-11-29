@@ -7,16 +7,30 @@ mapsigs:
 - {name: CWKONLS, anchor: cwkon_b, add: 3}
 - {name: CDHSH, anchor: cwkon_b, add: -37}
 - {name: CDHSHE, anchor: cwkon_b, add: -36}
+- {name: CDHSV, anchor: cwkon_b, add: -35}
 - {name: CDKAT, anchor: cwkon_b, add: -33}
 - {name: CDLASH, anchor: cwkon_b, add: -25}
+- {name: CDLDP, anchor: cwkon_b, add: -24}
 - {name: CDLSH, anchor: cwkon_b, add: -18}
 - {name: CDSLS, anchor: cwkon_b, add: -11}
+- {name: CDTANKL, anchor: cwkon_b, add: -9}
+- {name: CDTES, anchor: cwkon_b, add: -8}
 - {name: CWMDAPP, anchor: cwkon_b, add: 5}
 - {name: cla_b, pattern: 06030303000303030306060600060306, table: true, add: 1}
 - {name: CLAHSH, anchor: cla_b, add: 0}
 - {name: CLAHSHE, anchor: cla_b, add: 1}
 - {name: CLAHSHE2, anchor: cla_b, add: 2}
+- {name: CLALDP, anchor: cla_b, add: 29}
 - {name: CLALSH, anchor: cla_b, add: 36}
+- {name: CLASLV, anchor: cla_b, add: 81}
+- {name: CLASLVE, anchor: cla_b, add: 82}
+- {name: CLATES, anchor: cla_b, add: 89}
+# CDSLVE: AA 0xE0AA8 body twin (not in cwkon/cla pack)
+- {name: cdslve_b, pattern: 9C0105050105, table: true, add: 1}
+- {name: CDSLVE, anchor: cdslve_b, add: 0}
+# CWMSRCAN: AA 0xFCDDA MSR block twin; common C2F4 arms miss B
+- {name: cwmsrcan_b, pattern: 05FE06280300000364016414, table: true}
+- {name: CWMSRCAN, anchor: cwmsrcan_b, add: 0}
 
 # Scalars
 - {name: krdwa_b, pattern: 07030000030000000000000000000000, table: true, add: 1}

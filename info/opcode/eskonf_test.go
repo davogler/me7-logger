@@ -61,7 +61,7 @@ func TestESKONFSlots(t *testing.T) {
 func TestESKONFOther(t *testing.T) {
 	for _, stem := range []string{"8D0907551H-0003.bin", "8D0907551G-0002.bin"} {
 		text := eskonfText(t, "8D0907551", stem)
-		hasESKONF(t, text, "Byte0 EV EV EV EV", "Byte1 XX XX XX TEV", "Byte2 XX EKP AKF XX", "Byte5 HSH2 XX EV LDR")
+		hasESKONF(t, text, "Byte0 EV   EV  EV  EV", "Byte1 XX   XX  XX  TEV", "Byte2 XX   EKP AKF XX", "Byte5 HSH2 XX  EV  LDR")
 	}
 }
 
@@ -70,12 +70,12 @@ func TestESKONF551M(t *testing.T) {
 	lines := strings.Split(text, "\n")
 	want := []string{
 		testESKONF(t).Values,
-		"Byte0 EV EV EV EV",
-		"Byte1 XX XX XX TEV",
-		"Byte2 XX EKP AKF XX",
-		"Byte3 XX XX XX SLP",
-		"Byte4 EV XX XX XX",
-		"Byte5 HSH2 XX EV LDR",
+		"Byte0 EV   EV  EV  EV",
+		"Byte1 XX   XX  XX  TEV",
+		"Byte2 XX   EKP AKF XX",
+		"Byte3 XX   XX  XX  SLP",
+		"Byte4 EV   XX  XX  XX",
+		"Byte5 HSH2 XX  EV  LDR",
 	}
 	have := map[string]string{}
 	for _, ln := range lines {
@@ -95,12 +95,12 @@ func TestESKONF551M(t *testing.T) {
 
 func TestESKONFCH(t *testing.T) {
 	text := eskonfText(t, "4B0906018", "4B0906018CH-0001.bin")
-	hasESKONF(t, text, "Byte2 EV EV EV EV", "Byte3 XX XX LDR TEV", "Byte4 AKF XX XX XX", "Byte5 XX XX EKP SLP")
+	hasESKONF(t, text, "Byte2 EV  EV EV  EV", "Byte3 XX  XX LDR TEV", "Byte4 AKF XX XX  XX", "Byte5 XX  XX EKP SLP")
 }
 
 func TestESKONFB(t *testing.T) {
 	text := eskonfText(t, "07K906032", "07K906032B-7615.bin")
-	want := []string{"Byte0 EV XX XX EV", "Byte1 XX XX EV EV", "Byte2 EKP XX XX XX", "Byte5 XX XX EV XX"}
+	want := []string{"Byte0 EV  XX XX EV", "Byte1 XX  XX EV EV", "Byte2 EKP XX XX XX", "Byte5 XX  XX EV XX"}
 	lines := strings.Split(text, "\n")
 	have := map[string]int{}
 	for _, ln := range lines {

@@ -1200,7 +1200,9 @@ func blockOf(blocks map[string][]string) map[string]string {
 }
 
 // loadAbsent reads names/absent.yaml: the listed names each layout block
-// does not have. A missing file returns nil.
+// does not have. A missing file returns nil. Keys under absent that start
+// with '.' are YAML anchors only (not layout blocks). also: appends more
+// names to a block after its absent list (for shared aliases).
 func loadAbsent(dir string, blocks map[string][]string, names map[string]int) (map[string]map[string]bool, error) {
 	b, err := os.ReadFile(filepath.Join(dir, namesDir, absentFile))
 	if os.IsNotExist(err) {
@@ -1211,22 +1213,43 @@ func loadAbsent(dir string, blocks map[string][]string, names map[string]int) (m
 	}
 	var doc struct {
 		Absent map[string][]string `yaml:"absent"`
+		Also   map[string][]string `yaml:"also"`
 	}
 	if err := yaml.Unmarshal(b, &doc); err != nil {
 		return nil, fmt.Errorf("absent.yaml: %w", err)
 	}
 	out := map[string]map[string]bool{}
-	for block, list := range doc.Absent {
-		if _, ok := blocks[block]; !ok {
-			return nil, fmt.Errorf("absent.yaml: %s is not a block in layouts.yaml", block)
+	add := func(block, n string) error {
+		if _, ok := names[n]; !ok {
+			return fmt.Errorf("absent.yaml: %s is not in a name list", n)
 		}
-		out[block] = map[string]bool{}
-		for _, n := range list {
-			if _, ok := names[n]; !ok {
-				return nil, fmt.Errorf("absent.yaml: %s is not in a name list", n)
+		if out[block] == nil {
+			out[block] = map[string]bool{}
+		}
+		out[block][n] = true
+		return nil
+	}
+	apply := func(m map[string][]string, skipDot bool, where string) error {
+		for block, list := range m {
+			if skipDot && strings.HasPrefix(block, ".") {
+				continue
 			}
-			out[block][n] = true
+			if _, ok := blocks[block]; !ok {
+				return fmt.Errorf("%s: %s is not a block in layouts.yaml", where, block)
+			}
+			for _, n := range list {
+				if err := add(block, n); err != nil {
+					return err
+				}
+			}
 		}
+		return nil
+	}
+	if err := apply(doc.Absent, true, "absent.yaml"); err != nil {
+		return nil, err
+	}
+	if err := apply(doc.Also, false, "absent.yaml also"); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

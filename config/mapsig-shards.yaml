@@ -9,7 +9,7 @@
 # Block names match config/layouts.yaml. Shard names are files in mapsigs.d/
 # without the .yaml suffix.
 shards:
-  22m: [family]
+  22m: [family, 22m]
   22N: [family, 22n]
   X22ka: [family, x22ka]
   F19x6: [family]

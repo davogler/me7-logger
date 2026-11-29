@@ -202,7 +202,8 @@ func liveTail(img, raw []byte, pairs int, nullPat []byte, used map[uint32]int) b
 
 // ESKONFComment lists each byte that has a named handler.
 // A line is bits 7:6, 5:4, 3:2, 1:0. An unmatched pair is XX.
-// No named handler leaves the comment empty.
+// Cells are space-padded so columns align. No named handler leaves
+// the comment empty.
 func ESKONFComment(slots []ESKONFSlot, sig ESKONFSig) string {
 	named := map[int]bool{}
 	by := map[[2]int]string{}
@@ -219,8 +220,12 @@ func ESKONFComment(slots []ESKONFSlot, sig ESKONFSig) string {
 	if len(named) == 0 || sig.Pairs < 1 {
 		return ""
 	}
-	var b strings.Builder
-	b.WriteString(sig.Values)
+	type row struct {
+		n     int
+		cells []string
+	}
+	var rows []row
+	width := make([]int, sig.Pairs)
 	for n := 0; n <= maxB; n++ {
 		if !named[n] {
 			continue
@@ -231,9 +236,21 @@ func ESKONFComment(slots []ESKONFSlot, sig ESKONFSig) string {
 			if cell == "" {
 				cell = "XX"
 			}
-			cells[sig.Pairs-1-pair] = cell
+			i := sig.Pairs - 1 - pair
+			cells[i] = cell
+			if len(cell) > width[i] {
+				width[i] = len(cell)
+			}
 		}
-		fmt.Fprintf(&b, "\nByte%d %s", n, strings.Join(cells, " "))
+		rows = append(rows, row{n, cells})
+	}
+	var b strings.Builder
+	b.WriteString(sig.Values)
+	for _, r := range rows {
+		for i := 0; i+1 < len(r.cells); i++ {
+			r.cells[i] = fmt.Sprintf("%-*s", width[i], r.cells[i])
+		}
+		fmt.Fprintf(&b, "\nByte%d %s", r.n, strings.Join(r.cells, " "))
 	}
 	return b.String()
 }

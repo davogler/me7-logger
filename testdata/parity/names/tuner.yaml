@@ -7,11 +7,15 @@
 #   D  stage 1: requested boost (LDRXN, KFLDHBN), the DPUPS throttle cut,
 #      I limit, timing, torque monitoring, knock, BTS and open loop fueling,
 #      and the main cutoffs (NMAX, NMAXF, VMAXNB)
-#   C  stage 2: injector and FPR changes, exhaust DTCs, KFTARX
+#   C  stage 2: injector and FPR changes, exhaust DTCs, KFTARX,
+#      rear-O2 / post-cat CD+CLA (CDHSH, CLAHSH, CWKONLS)
 #   B  stage 3-: bigger turbos, the underboost window
-#      (EDLDRP, SDLDRL, TDLDRA, NDLDRAPU), and the 5120 ambient
-#      check (PUE, PUMN, PUMX)
-#   A  stage 3: MAF and intake, ARMD
+#      (EDLDRP, SDLDRL, TDLDRA, NDLDRAPU), the 5120 ambient
+#      check (PUE, PUMN, PUMX), and EVAP/SAI deletes (CDTES, CDLDP,
+#      CDHSV, CLASLV, CDSLVE, ...). Absent only with verified evidence
+#      (trusted DAMOS/A2L/handmade omit, or no trusted defs and CWGC
+#      miss); a generate miss alone is not absent.
+#   A  stage 3: MAF and intake, ARMD, MSR/CAN (CWMSRCAN)
 #   S  niceties, and boost codes left stock: overboost limp
 #      (KFDLULS, TULV1, LDORXN, KFLDRXO), the P1557 leak check
 #      (KFVPDKLD, TDLDRA2), LDRXNZK, KFTARXZK, the _UM maps,
@@ -23,20 +27,21 @@
 # The tuner count still scores each form.
 tiers:
   S:
-    0: [AIMVM, CDLDP, CDTES, CWDNMAX, CWMSRCAN, DNMAXH, ITNMXH, KISRM, KUMSRL,
-        NMAXOG, NWPMBBR, TDLDRA2, TMOTNMX, TNMXH, TULV1, VNMX, VWPMBBR, WFRL,
-        ZKLAMFAW]
+    0: [AIMVM, CWDNMAX, DNMAXH, ITNMXH, KISRM, KUMSRL, NMAXOG, NWPMBBR,
+        TDLDRA2, TMOTNMX, TNMXH, TULV1, VNMX, VWPMBBR, WFRL, ZKLAMFAW]
     1: [KLDMASRL, LDORXN, LDRXNZK, NASNOTKL, NLL2M, NLL2M_0_A, NLL2M_1_A,
         NLL2M_2_A, NLL2M_3_A]
     2: [FZWWLRLN, KFDLULS, KFFWLW, KFLDRXO, KFMDZOF_UM, KFMI_UM, KFMIZUFIL,
         KFMIZUOF, KFMIZUNS, KFMPED_UM, KFPED, KFPED_0_A, KFPED_1_A, KFPEDR,
         KFPEDR_0_A, KFPEDR_1_A, KFTARXZK, KFTSRL, KFVPDKLD]
   A:
-    0: [KIFZGHG, MLHFM, MLMAX, MLOFS]
+    0: [CWMSRCAN, KIFZGHG, MLHFM, MLMAX, MLOFS]
     2: [KFDMDADP, KFDMDARO, KFKHFM, KFMLDMX, KFNW, KFNWWL, KFPBRK, KFPBRKNW,
         KFPRG, KFURL]
   B:
-    0: [DSLOFS, EDLDRP, LDEIAP, LDRQ0S, PUE, PUMN, PUMX, SDLDRL, TDLDRA, UMDYLDR]
+    0: [CDHSV, CDLDP, CDTANKL, CDTES, CLASLV, CLASLVE, CLALDP, CLATES, CDSLVE,
+        DSLOFS, EDLDRP, LDEIAP, LDRQ0S, PUE, PUMN, PUMX, SDLDRL, TDLDRA,
+        UMDYLDR]
     1: [LDRQ0DY, LDRQ1DY, LDRQ1ST, NDLDRAPU, TLDIAPN, WDKUGDN]
     2: [KFLDRQ1, KFLDRQ2, KFMSNWDK, KFVPDKSD, KFVPDKSE, KFWDKMSN]
   C:

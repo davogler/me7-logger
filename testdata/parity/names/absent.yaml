@@ -8,7 +8,25 @@
 # Every entry needs a same-line rationale: located equivalent (_0_A / sibling
 # name) or why the map is missing (NA, no reader, not in that DAMOS). Do not
 # absent a name a sibling DAMOS in this block still lists.
+#
+# Generate miss alone is never evidence. Trusted defs are origin damos, a2l,
+# or verified handmade (not detected). Prefer omit from every trusted def in
+# the block. With no trusted defs, EVAP/SAI absents need CWGC not located on
+# every stem in the block (Getriebe-Codierung CAN = AT coding). Airbag CSAIR
+# is not SAI. Do not split layout blocks for manual vs AT in this pass.
+# Keys under absent that start with '.' are YAML anchors only. also: appends
+# a shared list onto a block after its absent: entries.
 absent:
+  # Shared EVAP/SAI (CWGC miss, no trusted defs). CDLDP/CDTES extras sit on
+  # the block's own list; also: appends this anchor.
+  .sai_cwgc: &sai_cwgc
+    - CDHSV # CWGC not located; no trusted defs
+    - CDTANKL # CWGC not located; no trusted defs
+    - CLALDP # CWGC not located; no trusted defs
+    - CLASLV # CWGC not located; no trusted defs
+    - CLASLVE # CWGC not located; no trusted defs
+    - CLATES # CWGC not located; no trusted defs
+    - CDSLVE # CWGC not located; no trusted defs
   # Not in the 8D0907551M-0002 DAMOS export, nor in G, H, or L.
   22m:
     - KFLDRQ1 # LDRQ1DY + LDRQ1ST located; Q1 integrator is not the map
@@ -18,6 +36,7 @@ absent:
     - NLLM_1_A # NLLM located
     - NLLM_2_A # NLLM located
     - NLLM_3_A # NLLM located
+    - CDSLVE # not in G DAMOS or M handmade
   # No DAMOS export yet. No map_interp_table8_b call with M's arguments on T,
   # and the 8D0907551H manual XDF does not have it.
   22N:
@@ -29,6 +48,7 @@ absent:
   # SNM16OPUW: not absent. CM DAMOS lists it; a generate miss is a miss.
   # 512K APU. No CM/CH DAMOS for these stems; readers/cal blobs below are absent.
   24b0:
+    - CDLDP # CWGC not located; no trusted defs
     - CLAHSHE2 # CLAHSH + CLAHSHE located; *2 DTC code not in FCM table
     - CLALSH2 # CLALSH located; *2 DTC code not in FCM table
     - CLRHK # no 67 F8 11 00 reader
@@ -59,6 +79,7 @@ absent:
     - RLSALULL # KLRLSALULL located; byte form not in CM DAMOS
     - RLSALUN # RLSALUNG_0_A/_1_A located; RLSALUN byte not in CM DAMOS
     - TABGSS2 # TABGSS located; TABGSS2 not in CM DAMOS
+    - CDSLVE # not in CM A2L
   # Not in every 06A/8N DAMOS in this block. CDLSHV, CLAATS2, RLSALULL are
   # not absent: HN/HJ/LQ/AL DAMOS list them and generate hits them.
   24BCD:
@@ -76,6 +97,7 @@ absent:
     - LDRQ1DY # LDRQ1ST + KFLDRQ2 located; DY form not in HF/HS DAMOS
     - RLSALUN # RLSALULL or KLRLSALULL located; RLSALUN byte not in DAMOS
     - TABGSS2 # TABGSS or KFTABGSS located; TABGSS2 not in HF/HN/BB DAMOS
+    - CDSLVE # not in HF/HS/LP/BB DAMOS or BB A2L
   # 4Z7907551R full DAMOS: KFDLBTS/ZDLBTS/TABGBTS, no DLBTS; KFTABGSS /
   # KFTABGSS2, no TABGSS scalars; KLRLSALULL, no RLSALULL on R (AA/S have
   # RLSALULL — not block-absent). No KFMIZU map (KFWEE/KFWEEK at that call).
@@ -87,6 +109,7 @@ absent:
     - KFLDRQ1 # KFLDRQ2 + LDRQ curves located; Q1 map not in R/AA/S/T DAMOS
     - TABGSS # KFTABGSS located; scalar TABGSS not in R DAMOS
     - TABGSS2 # KFTABGSS2 located; scalar TABGSS2 not in R DAMOS
+    - CDSLVE # not in R DAMOS
   # Shared 24E/24G/24KS (ex-24EGKS). NMAXF / SNM16OPUW differ by DAMOS —
   # do not re-merge. CLRH* / RLSALU* omitted from these exports.
   24E:
@@ -124,6 +147,9 @@ absent:
     - KFNW # not in DH A2L; A2L has KFNWEGM/KFNWADE/KFNWSE/… instead
     - KFNWWL # not in DH A2L; A2L has KFNWWLE/KFNWWLLE/KFNWLLE instead
     - KIFZGHG # plain name not in DH A2L; A2L has KIFZGHG_0_A + KIFZGHG_1_A
+    - CLASLV # not in DH A2L
+    - CLASLVE # not in DH A2L
+    - CDSLVE # not in DH A2L
   24KS:
     - DLBTS # KFLBTS_0_A + TABGBTS located; lambts non-store arm
     - KFVPLGU # no DA 00 42 76 reader
@@ -137,6 +163,8 @@ absent:
   # 1037371702 naturally aspirated V8. No plsol/rlmx_w/ldtvm — LDR finders
   # do not open. Def lists NMAXF only.
   05A:
+    - CDLDP # CWGC not located; no trusted defs
+    - CDTES # CWGC not located; no trusted defs
     - DLBTS # TABGBTS located; lambts non-store arm
     - KFFLLDE # NA V8; no turbo LDR/lamfa finders
     - KFLDHBN # NA V8; no turbo
@@ -160,6 +188,7 @@ absent:
     - KFTARX # omitted from F/K/Q DAMOS
     - KFVPLGU # no DA 00 42 76 reader
     - KIFZGHG # KIFZGHG_0_A..2_A located; plain name not in F DAMOS
+    - CDSLVE # not in F DAMOS
   # 06A906032S DAMOS: no KFVPLGU / VMAXNB*; NMAX+NMAXF present. Q shares the block.
   # LDRLMX_ldhbn is short (two DA00AE6C calls) — KFLDHBN/LDPBN/LDRXN need mapsigs, not maps.yaml ats.
   X22:
@@ -177,6 +206,7 @@ absent:
     - CLRHKA # CLRHK located; no 3D07 D740E100 CLRSHKA-class reader
     - KFNLLNST # not in S DAMOS; nllnst_entry miss
     - RLSALUN # not in S DAMOS; no ASE_rlsalun path
+    - CDSLVE # not in S DAMOS
   X22ka:
     - KFLDRQ1 # LDRQ1DY + LDRQ1ST located; Q1 integrator is not the map
   # 4D1/Spyker defs list NMAXF only. Lambts takes the KFDLBTS arm.
@@ -209,8 +239,11 @@ absent:
     - VMAXNB # NMAXF located; def has NMAXF only
     - VMAXNB_0_A # NMAXF located; def has NMAXF only
     - VMAXNB_1_A # NMAXF located; def has NMAXF only
+  # 8L0906018M ME7.5 512K. No trusted defs; CWGC miss (also: sai_cwgc).
+  F19x6:
+    - CDLDP # CWGC not located; no trusted defs
   # 07K906032 AA/BQ DAMOS (S11038). Same omit list for full-flash B (24M).
-  # ESKONF stays; it is in those defs.
+  # ESKONF stays; it is in those defs. CSAIR (airbag) only on 24M via also:.
   S11038: &07k-damos-absent
     - CATR # not in AA/BQ DAMOS
     - CDATR # not in AA/BQ DAMOS
@@ -301,3 +334,16 @@ absent:
     - VMAXNB_1_A # VMAXNB in AA/BQ DAMOS
     - ZKWLAFWL # not in AA/BQ DAMOS
   24M: *07k-damos-absent
+
+# Shared EVAP/SAI absents (CWGC miss, no trusted defs) and 24M-only CSAIR.
+also:
+  22N: *sai_cwgc
+  24E: *sai_cwgc
+  24KS: *sai_cwgc
+  X22ka: *sai_cwgc
+  25E: *sai_cwgc
+  24b0: *sai_cwgc
+  05A: *sai_cwgc
+  F19x6: *sai_cwgc
+  24M:
+    - CSAIR # AA CCMKBI/CSAIR airbag checksum block not in this flash

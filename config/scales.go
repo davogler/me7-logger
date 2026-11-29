@@ -670,6 +670,19 @@ func unitScale(bits int, unit string) (model.Value, bool) {
 	return v, true
 }
 
+// KeepLimits is true when min/max match a units.yaml span for this name/role
+// or for the unit row alone.
+func KeepLimits(name, role string, bits int, units string, min, max float64) bool {
+	if bits == 0 {
+		bits = 8
+	}
+	if c, ok := Conversion(name, role, bits, 0); ok && c.Min != nil && c.Max != nil && min == *c.Min && max == *c.Max {
+		return true
+	}
+	v, ok := unitScale(bits, units)
+	return ok && v.Min != nil && v.Max != nil && min == *v.Min && max == *v.Max
+}
+
 // nameTiers is every name in testdata/parity/names/tuner.yaml.
 func nameTiers() map[string]bool {
 	root, err := ecucorpus.ModuleRoot()
