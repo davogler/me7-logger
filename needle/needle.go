@@ -1,6 +1,7 @@
 // Package needle applies config/needles.yaml. Field rules are needle_hex,
-// optional mask_hex, word alignment, back_up, entry_after, and unique.
+// optional mask_hex, word alignment, back_up, entry_after, unique, and rom.
 // An omitted back_up is DefaultBackUp. An omitted unique is true.
+// rom is a list of CPU addresses whose bodies are not in the image.
 // This package does not add pattern fields.
 package needle
 
@@ -33,6 +34,9 @@ type Needle struct {
 	// are Pats[0]. Empty means the single Pattern and Mask.
 	Pats  [][]byte
 	Masks [][]byte
+	// ROM is CPU addresses of callees that are not in the image.
+	// CALLS to those addresses are the hits. Pattern stays empty.
+	ROM []uint32
 }
 
 // Parse reads data and functions lists from YAML bytes. name is used in errors.
@@ -83,6 +87,7 @@ type rawNeedle struct {
 	Unique     *bool        `yaml:"unique"`
 	EntryAfter []string     `yaml:"entry_after"`
 	Needles    []needlePart `yaml:"needles"`
+	ROM        []string     `yaml:"rom"`
 }
 
 // needlePart is one prologue. unique, back_up, and entry_after stay on it.
@@ -140,7 +145,7 @@ func (f rawNeedle) compileAll() ([]Needle, error) {
 		}
 		return []Needle{n}, nil
 	}
-	if !f.NeedleHex.empty() || f.MaskHex != "" || f.BackUp.set || f.Unique != nil || len(f.EntryAfter) > 0 {
+	if !f.NeedleHex.empty() || f.MaskHex != "" || f.BackUp.set || f.Unique != nil || len(f.EntryAfter) > 0 || len(f.ROM) > 0 {
 		return nil, fmt.Errorf("%s: needles replaces needle_hex", f.Name)
 	}
 	out := make([]Needle, 0, len(f.Needles))
@@ -160,6 +165,20 @@ func (f rawNeedle) compileAll() ([]Needle, error) {
 func (f rawNeedle) compile() (Needle, error) {
 	if f.Name == "" {
 		return Needle{}, fmt.Errorf("needle missing name")
+	}
+	if len(f.ROM) > 0 {
+		if !f.NeedleHex.empty() || f.MaskHex != "" || f.BackUp.set || len(f.EntryAfter) > 0 {
+			return Needle{}, fmt.Errorf("%s: rom replaces needle_hex", f.Name)
+		}
+		rom, err := parseROM(f.ROM)
+		if err != nil {
+			return Needle{}, fmt.Errorf("%s: %w", f.Name, err)
+		}
+		unique := false
+		if f.Unique != nil {
+			unique = *f.Unique
+		}
+		return Needle{Name: f.Name, Unique: unique, ROM: rom}, nil
 	}
 	if f.NeedleHex.empty() {
 		return Needle{}, fmt.Errorf("%s: needle_hex is required", f.Name)
@@ -221,6 +240,37 @@ func (f rawNeedle) compile() (Needle, error) {
 		n.EntryAfter = append(n.EntryAfter, b)
 	}
 	return n, nil
+}
+
+func parseROM(list []string) ([]uint32, error) {
+	if len(list) == 0 {
+		return nil, fmt.Errorf("rom is empty")
+	}
+	out := make([]uint32, len(list))
+	seen := map[uint32]bool{}
+	for i, s := range list {
+		s = strings.TrimSpace(s)
+		s = strings.TrimPrefix(strings.TrimPrefix(s, "0x"), "0X")
+		v, err := strconv.ParseUint(s, 16, 32)
+		if err != nil || v == 0 || v > 0xFFFFFF || v%2 != 0 {
+			return nil, fmt.Errorf("rom %q", list[i])
+		}
+		if seen[uint32(v)] {
+			return nil, fmt.Errorf("rom %q repeats", list[i])
+		}
+		seen[uint32(v)] = true
+		out[i] = uint32(v)
+	}
+	return out, nil
+}
+
+// CallsTo returns word-aligned CALLS whose target is the CPU address.
+func CallsTo(data []byte, cpu uint32) []int {
+	if cpu == 0 || cpu > 0xFFFFFF {
+		return nil
+	}
+	pat := []byte{0xDA, byte(cpu >> 16), byte(cpu), byte(cpu >> 8)}
+	return Hits(data, pat, []byte{0xFF, 0xFF, 0xFF, 0xFF}, 0, len(data), 0)
 }
 
 // hexList is one needle_hex string or a list of them.
@@ -778,6 +828,18 @@ func (n Needle) EntryOK(data []byte, label int) bool {
 
 // Report lines match me7probe: hit, miss, ambig, noent.
 func (n Needle) Report(data []byte) []string {
+	if len(n.ROM) > 0 {
+		var lines []string
+		for _, cpu := range n.ROM {
+			if len(CallsTo(data, cpu)) > 0 {
+				lines = append(lines, fmt.Sprintf("  hit   %s @ cpu 0x%X", n.Name, cpu))
+			}
+		}
+		if len(lines) == 0 {
+			return []string{fmt.Sprintf("  miss  %s", n.Name)}
+		}
+		return lines
+	}
 	hits := n.Find(data)
 	if len(hits) == 0 {
 		return []string{fmt.Sprintf("  miss  %s", n.Name)}
@@ -889,7 +951,7 @@ func applyNeedle(base []Needle, item *yaml.Node, file string, function bool) ([]
 	for k := range fields {
 		switch k {
 		case "name", "needle_hex", "mask_hex", "back_up", "unique",
-			"entry_after", "drop", "needles":
+			"entry_after", "drop", "needles", "rom":
 		default:
 			return nil, fmt.Errorf("%s: needle: unknown field %s", file, k)
 		}
@@ -924,6 +986,17 @@ func applyNeedle(base []Needle, item *yaml.Node, file string, function bool) ([]
 			ns[i].Function = function
 		}
 		return replaceNeedles(base, ns), nil
+	}
+	if _, ok := fields["rom"]; ok {
+		if _, ok := fields["needle_hex"]; ok {
+			return nil, fmt.Errorf("%s: %s: rom replaces needle_hex", file, needleName)
+		}
+		n, err := raw.compile()
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", file, err)
+		}
+		n.Function = function
+		return replaceNeedle(base, n), nil
 	}
 	if _, ok := fields["needle_hex"]; ok {
 		n, err := raw.compile()
@@ -1066,6 +1139,7 @@ func cloneNeedle(n Needle) Needle {
 		}
 		n.EntryAfter = cp
 	}
+	n.ROM = append([]uint32(nil), n.ROM...)
 	return n
 }
 

@@ -68,7 +68,7 @@ A constant at a table axis address becomes a 1d axis-point curve with that axis'
 
 ### Axes on an interpolator call
 
-The body is R12, or R13 page plus R12 low bits. The column header is the first of: an R13 immediate; R15 page with R14 low bits; a RAM load of R14 or R13; the header immediate stored through R12 before `MOV [ram], R4`. A second header loaded near the call is the row; conflicting or missing rows stay unset for `ytable` to fill. A caller may name an axis-point table with `ytable` (and `rows`) when that header store is unset; the table is a `table: true` mapsig whose address is the pattern hit. A `CALLS` into segment 0 outside the flash image uses the row's own `interp`.
+The body is R12, or R13 page plus R12 low bits. The column header is the first of: an R13 immediate; R15 page with R14 low bits; a RAM load of R14 or R13; the header immediate stored through R12 before `MOV [ram], R4`. A second header loaded near the call is the row; conflicting or missing rows stay unset for `ytable` to fill. A caller may name an axis-point table with `ytable` (and `rows`) when that header store is unset; the table is a `table: true` mapsig whose address is the pattern hit. A `CALLS` into segment 0 outside the flash image uses the row's own `interp`. ME7.2 map calls into segment 1 are `map_interp_rom` in `config/needles.yaml`: the callee is not in the flash image, and the call frame is the same R12 and page form.
 
 ## Logging
 

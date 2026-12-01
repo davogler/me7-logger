@@ -1,15 +1,19 @@
 # First match wins. ME7.2 is before ME7.4.4: both are 512 KB with no EPK.
 # A word is a little-endian uint32 at a file offset.
 # no_epk requires the calibration string EPK() finds to be empty.
+# shard is the mapsigs.d skeleton generate loads instead of the VAG set.
+# Interpolation still locates maps. Named rows go in that shard.
 - family: ME7.2
   size: 524288
   no_epk: true
+  shard: me72
   words:
     - {at: "0x8008", eq: "0x20"}
     - {at: "0x800C", eq: "0x38"}
     - {at: "0x8014", eq: "0x837FFF"}
 - family: ME7.8
   size: 1048576
+  shard: me78
   words:
     - {at: "0x8008", eq: "0x20"}
     - {at: "0x800C", eq: "0x38"}
@@ -17,6 +21,7 @@
 - family: ME7.4.4
   size: 524288
   no_epk: true
+  shard: me744
   words:
     - {at: "0x8008", eq: "0x20"}
     - {at: "0x800C", eq: "0x38"}

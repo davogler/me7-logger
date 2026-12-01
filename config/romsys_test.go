@@ -24,6 +24,23 @@ func TestRomSysOrder(t *testing.T) {
 	if !rows[0].NoEPK || rows[1].NoEPK || !rows[2].NoEPK {
 		t.Fatalf("no_epk %+v %+v %+v", rows[0].NoEPK, rows[1].NoEPK, rows[2].NoEPK)
 	}
+	shards := []string{rows[0].Shard, rows[1].Shard, rows[2].Shard}
+	wantShards := []string{"me72", "me78", "me744"}
+	for i, s := range wantShards {
+		if shards[i] != s {
+			t.Fatalf("shard %d %s", i, shards[i])
+		}
+	}
+}
+
+func TestFamilyIdent(t *testing.T) {
+	got, err := Family([]byte("42/1/ME7.1/3/6428.AA//"))
+	if err != nil || got != "ME7.1" {
+		t.Fatalf("%q %v", got, err)
+	}
+	if got, err = Family([]byte("no ident")); err != nil || got != "" {
+		t.Fatalf("%q %v", got, err)
+	}
 }
 
 func TestRomFamilySynthetic(t *testing.T) {
@@ -81,7 +98,7 @@ func TestRomFamilyCorpus(t *testing.T) {
 
 func mustFamily(t *testing.T, img []byte) string {
 	t.Helper()
-	got, err := RomFamily(img)
+	got, _, err := RomFamily(img)
 	if err != nil {
 		t.Fatal(err)
 	}

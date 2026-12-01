@@ -58,27 +58,14 @@ type Result struct {
 	MapShards []string
 }
 
-// Unsupported is a recognized family whose maps are not located.
-// Generate returns it before any signature or map search, and callers
-// must not write a definition.
-type Unsupported struct {
-	Family string
-}
-
-func (e *Unsupported) Error() string {
-	return e.Family + ": map location is not implemented"
-}
-
 // Generate runs the needle consumer and the opcode walk.
-// An image that matches config/romsys.yaml returns *Unsupported and is not searched.
-// Callers write Result.File and Result.Maps only when the error is nil.
+// A romsys family loads its skeleton shard instead of the VAG set.
+// Interpolation still locates maps. Callers write Result.File and
+// Result.Maps only when the error is nil.
 func Generate(opt Options) (*Result, error) {
-	fam, err := config.RomFamily(opt.Image)
+	fam, shard, err := config.RomFamily(opt.Image)
 	if err != nil {
 		return nil, err
-	}
-	if fam != "" {
-		return nil, &Unsupported{Family: fam}
 	}
 	defer needle.Bind(opt.Image)()
 	names, err := config.LoadNames(opt.NamesPath)
@@ -261,7 +248,12 @@ func Generate(opt Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	sel, err := config.SelectMapSigs(config.LayoutID(opt.Image))
+	var sel config.MapSigSelection
+	if shard != "" {
+		sel, err = config.SelectRomSigs(fam, shard)
+	} else {
+		sel, err = config.SelectMapSigs(config.LayoutID(opt.Image))
+	}
 	if err != nil {
 		return nil, err
 	}

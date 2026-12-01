@@ -3,11 +3,16 @@ package config
 import (
 	"encoding/binary"
 	"fmt"
+	"regexp"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
 	"go.nyet.org/me7-logger/mapfile"
 )
+
+// identFamily is the family field of a Bosch identification string.
+var identFamily = regexp.MustCompile(`[0-9]{1,4}/[0-9]/(M[A-Z0-9.]+)/`)
 
 // RomSysFile is the ROMSYS family list. The first matching row wins.
 const RomSysFile = "romsys.yaml"
@@ -16,6 +21,7 @@ type romRow struct {
 	Family string
 	Size   int
 	NoEPK  bool
+	Shard  string
 	Words  []romWord
 }
 
@@ -28,6 +34,7 @@ type romRowYAML struct {
 	Family string        `yaml:"family"`
 	Size   int           `yaml:"size"`
 	NoEPK  bool          `yaml:"no_epk"`
+	Shard  string        `yaml:"shard"`
 	Words  []romWordYAML `yaml:"words"`
 }
 
@@ -50,10 +57,13 @@ func loadRomSys() ([]romRow, error) {
 	}
 	out := make([]romRow, 0, len(raw))
 	for _, r := range raw {
-		if r.Family == "" || r.Size <= 0 || len(r.Words) == 0 {
-			return nil, fmt.Errorf("config: %s: a row needs family, size, and words", RomSysFile)
+		if r.Family == "" || r.Size <= 0 || len(r.Words) == 0 || r.Shard == "" {
+			return nil, fmt.Errorf("config: %s: a row needs family, size, shard, and words", RomSysFile)
 		}
-		row := romRow{Family: r.Family, Size: r.Size, NoEPK: r.NoEPK}
+		if strings.Contains(r.Shard, ".") || strings.Contains(r.Shard, "/") {
+			return nil, fmt.Errorf("config: %s: %s: shard %q", RomSysFile, r.Family, r.Shard)
+		}
+		row := romRow{Family: r.Family, Size: r.Size, NoEPK: r.NoEPK, Shard: r.Shard}
 		for _, w := range r.Words {
 			at, err := mapfile.ParseUint(w.At)
 			if err != nil {
@@ -73,12 +83,13 @@ func loadRomSys() ([]romRow, error) {
 	return out, nil
 }
 
-// RomFamily returns the family from romsys.yaml when img matches a row.
-// The first matching row wins. An image that matches none returns "".
-func RomFamily(img []byte) (string, error) {
+// RomFamily returns the family from romsys.yaml when img matches a row,
+// and the mapsigs.d skeleton stem generate loads for it. The first matching
+// row wins. An image that matches none returns "".
+func RomFamily(img []byte) (string, string, error) {
 	rows, err := loadRomSys()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	epk := EPK(img) != ""
 	for _, r := range rows {
@@ -86,10 +97,39 @@ func RomFamily(img []byte) (string, error) {
 			continue
 		}
 		if romMatch(img, r.Words) {
-			return r.Family, nil
+			return r.Family, r.Shard, nil
 		}
 	}
+	return "", "", nil
+}
+
+// Family is the romsys name when the image matches one, otherwise the family
+// field of the Bosch ident. An image that has neither returns "".
+func Family(img []byte) (string, error) {
+	name, _, err := RomFamily(img)
+	if err != nil || name != "" {
+		return name, err
+	}
+	if m := identFamily.FindSubmatch(img); m != nil {
+		return string(m[1]), nil
+	}
 	return "", nil
+}
+
+// SelectRomSigs loads one skeleton shard. Named rows for that family go there.
+// The VAG common and layout shards are not loaded.
+func SelectRomSigs(family, shard string) (MapSigSelection, error) {
+	name := shard + ".yaml"
+	parts, err := readMapSigFiles([]string{name})
+	if err != nil {
+		return MapSigSelection{}, fmt.Errorf("config: %s: %s: %w", RomSysFile, family, err)
+	}
+	return MapSigSelection{
+		LayoutID: family,
+		Block:    family,
+		Shards:   []string{name},
+		Parts:    parts,
+	}, nil
 }
 
 func romMatch(img []byte, words []romWord) bool {

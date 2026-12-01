@@ -6,6 +6,18 @@ import (
 	"testing"
 )
 
+func TestGroup(t *testing.T) {
+	cases := []struct{ name, want string }{
+		{"0261204790-67303621", "0261204790"},
+		{"8D0907558E-D03", "8D0907558"},
+	}
+	for _, c := range cases {
+		if got := Group(c.name); got != c.want {
+			t.Errorf("Group(%q) = %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := Load(dir); err == nil {

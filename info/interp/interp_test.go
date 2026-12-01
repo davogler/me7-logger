@@ -3,8 +3,8 @@ package interp
 import (
 	"testing"
 
-	"go.nyet.org/me7-logger/needle"
 	"go.nyet.org/me7-logger/info/opcode"
+	"go.nyet.org/me7-logger/needle"
 	"go.nyet.org/me7-logger/record"
 )
 
@@ -763,5 +763,16 @@ func TestEvenZeroPointIsBytes(t *testing.T) {
 	ax, ok = axisAt(img, opcode.FlashBase+0x20)
 	if !ok || ax.Bits != 16 || ax.Count != 4 || ax.Addr != opcode.FlashBase+0x22 {
 		t.Fatalf("words %v %+v", ok, ax)
+	}
+}
+
+func TestROMCallee(t *testing.T) {
+	img := make([]byte, 0x20000)
+	// CALLS 0x01B624 with R12=0x1000 and page 0x0206. Body is 0x819000.
+	copy(img[0x100:], []byte{0xE6, 0xFC, 0x00, 0x10, 0xE6, 0xFD, 0x06, 0x02, 0xDA, 0x01, 0x24, 0xB6})
+	ns := []needle.Needle{{Name: "map_interp_rom", ROM: []uint32{0x01B624}}}
+	got := Locate(img, ns, opcode.StandardDPP, nil)
+	if len(got) != 1 || got[0].Addr != 0x819000 || got[0].Name != "" || got[0].Comment != "map_interp_rom" {
+		t.Fatalf("%+v", got)
 	}
 }

@@ -12,7 +12,7 @@ import (
 	"go.nyet.org/xdfkit/model"
 )
 
-var update = flag.Bool("update", false, "rewrite descriptions/storage/units from the corpus, and the mapsig fingerprint in config_test.go")
+var update = flag.Bool("update", false, "rewrite descriptions/storage/units from the corpus")
 
 func corpusDir(t *testing.T) (root, dir string) {
 	t.Helper()

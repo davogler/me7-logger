@@ -8,7 +8,7 @@ A block is the set of images that hit the same variants of the needles in `confi
 
 `me7parity onboard` assigns a new image to the scored image with the longest shared name prefix. Name tiers: [tuner-stages.md](tuner-stages.md). Engine codes are from `publish/vehicles.yaml` where a row exists.
 
-Generate loads `common.yaml` plus the block's shards via `config.SelectMapSigs`, and records the layout id, block, and shard filenames on `Result`. Blocks that share the old mid-40-24bcd finders load `family.yaml` before their layout-specific shards. An unknown layout id loads every shard (`common` first). ME7.2, ME7.4.4, and ME7.8 match `config/romsys.yaml` and are reported instead of searched.
+Generate loads `common.yaml` plus the block's shards via `config.SelectMapSigs`, and records the layout id, block, and shard filenames on `Result`. Blocks that share the old mid-40-24bcd finders load `family.yaml` before their layout-specific shards. An unknown layout id loads every shard (`common` first). ME7.2, ME7.4.4, and ME7.8 match `config/romsys.yaml` and load that family's skeleton shard (`me72`, `me744`, `me78`) instead of the VAG set. Interpolation still locates maps.
 
 ## Blocks
 

@@ -25,6 +25,16 @@ func TestFindDPPPrefersRuntime(t *testing.T) {
 	}
 }
 
+func TestFindDPPTieTakesLater(t *testing.T) {
+	early := []byte{0xE6, 0x00, 0x02, 0x02, 0xE6, 0x01, 0x05, 0x02, 0xE6, 0x02, 0xE0, 0x00, 0xE6, 0x03, 0x03, 0x00}
+	late := []byte{0xE6, 0x00, 0x04, 0x02, 0xE6, 0x01, 0x05, 0x02, 0xE6, 0x02, 0xE0, 0x00, 0xE6, 0x03, 0x03, 0x00}
+	data := append(append(early, bytes.Repeat([]byte{0}, 32)...), late...)
+	vals, offs, ok := FindDPP(data)
+	if !ok || vals != StandardDPP || len(offs) != 1 || offs[0] != 48 {
+		t.Fatalf("%x %v %v", vals, offs, ok)
+	}
+}
+
 func TestPhysicalStandardDPP(t *testing.T) {
 	dpp := StandardDPP
 	if got := Physical(dpp, 0x8100, -1); got != 0x380100 {

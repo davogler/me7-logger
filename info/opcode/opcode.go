@@ -45,7 +45,8 @@ func ExtpPage(img []byte, label int) int {
 
 // FindDPP returns the most common MOV DPP0..DPP3,#imm block whose DPP0 is not 0.
 // File offsets of every copy of that block are returned too. DPP0 = 0 is the
-// reset block; the runtime value is written later.
+// reset block; the runtime value is written later. Two nonzero blocks with
+// the same count take the later one.
 func FindDPP(data []byte) (vals [4]uint16, offs []int, ok bool) {
 	type key struct{ d0, d1, d2, d3 uint16 }
 	blocks := map[key][]int{}
@@ -79,7 +80,7 @@ func FindDPP(data []byte) (vals [4]uint16, offs []int, ok bool) {
 		if len(v) != len(bv) {
 			return len(v) > len(bv)
 		}
-		return v[0] < bv[0]
+		return v[len(v)-1] > bv[len(bv)-1]
 	}
 	var best key
 	have := false

@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"go.nyet.org/me7-logger/needle"
 	"go.nyet.org/me7-logger/info/opcode"
+	"go.nyet.org/me7-logger/needle"
 	"go.nyet.org/me7-logger/record"
 )
 
@@ -29,7 +29,9 @@ const (
 // made the call. calls names that caller slot. An empty list leaves every
 // map unnamed. A slot whose CALLS goes to segment 0 with no needle label
 // there takes its interpolator from the slot: on some images the segment 0
-// entry is not the routine in the flash image.
+// entry is not the routine in the flash image. A needle rom list is a callee
+// whose body is not in the flash image. CALLS to that CPU address are located
+// the same way.
 func Locate(data []byte, ns []needle.Needle, dpp [4]uint16, calls []record.Call) []record.Map {
 	var out []record.Map
 	seen := map[uint32]int{}
@@ -77,10 +79,18 @@ func Locate(data []byte, ns []needle.Needle, dpp [4]uint16, calls []record.Call)
 		if !strings.HasPrefix(n.Name, "map_interp") {
 			continue
 		}
-		for _, label := range n.Labels(data) {
-			for _, call := range callsTo(data, label) {
-				add(call, n.Name, slotName(data, ns, labels, calls, call, n.Name))
+		var sites []int
+		if len(n.ROM) > 0 {
+			for _, cpu := range n.ROM {
+				sites = append(sites, needle.CallsTo(data, cpu)...)
 			}
+		} else {
+			for _, label := range n.Labels(data) {
+				sites = append(sites, callsTo(data, label)...)
+			}
+		}
+		for _, call := range sites {
+			add(call, n.Name, slotName(data, ns, labels, calls, call, n.Name))
 		}
 	}
 	for _, c := range calls {

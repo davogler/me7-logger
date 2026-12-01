@@ -25,6 +25,7 @@ maps:
   interp: map_interp_curve8
 - name: DWKRMSN
   caller: DWKR_dwkr
+  # 0xDA is also ME7.4.4.
   at: '0xDA'
   interp: map_interp_curve8
 - name: KFZW2
@@ -69,6 +70,7 @@ maps:
   interp: map_interp_table8_page
 - name: KFMIOP
   caller: MDBAS_kfmiop
+  # 0x22 is also ME7.8.
   at: '0x22'
   interp: map_interp_table16
 - name: KFMIZUNS
@@ -127,6 +129,7 @@ maps:
   interp: map_interp_table8_twin
 - name: KFMIOP
   caller: MDBAS_kfzwop_b
+  # 0x28 is also ME7.8.
   at: '0x28'
   interp: map_interp_table16
 - name: KFZWOP
@@ -190,6 +193,7 @@ maps:
   interp: map_interp_table8_page
 - name: KFLDIOPU
   caller: LDRPID_ldiopu
+  # 0x4C is ME7.8.
   at: ['0x4C', '0x72']
   interp: map_interp_table8_page
 - name: LDIATA
@@ -206,6 +210,7 @@ maps:
   interp: map_interp_curve8
 - name: KFLDRQ2
   caller: LDRPID_ldrq
+  # 0x70 is also ME7.8.
   at: '0x70'
   interp: map_interp_table16_page
 - name: LDRQ0DY
@@ -222,6 +227,7 @@ maps:
   interp: map_interp_curve16
 - name: KFLDRL
   caller: LDRPID_ldrq
+  # 0x228 is ME7.8.
   at: ['0x228', '0x230']
   interp: map_interp_table16_page
 - name: NFSM
@@ -234,6 +240,7 @@ maps:
   interp: map_interp_curve8
 - name: NLLM
   caller: LLR_nllm
+  # These distances also hit ME7.8, all on one body.
   at: ['0x106', '0x120', '0x154', '0x16E', '0x336', '0x350', '0x384', '0x39E']
   interp: map_interp_curve8
 - name: NLLM
@@ -250,5 +257,6 @@ maps:
   interp: map_interp_curve8_direct
 - name: WDKUGDN
   caller: BGMSZS_wdkugdn
+  # 0x4A is ME7.8.
   at: ['0x2A', '0x4A']
   interp: map_interp_curve16_entry

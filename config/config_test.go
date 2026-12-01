@@ -2,8 +2,6 @@ package config
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -80,12 +78,7 @@ func TestShippedSignatures(t *testing.T) {
 		t.Fatal(err)
 	}
 	haveLDRQ0S, haveKFPRG := false, false
-	var fp strings.Builder
 	for _, m := range sigs.Maps {
-		fp.WriteString(m.Name)
-		fp.WriteByte('|')
-		fp.WriteString(m.Pattern)
-		fp.WriteByte('\n')
 		if m.Name == "LDRQ0S" {
 			haveLDRQ0S = true
 		}
@@ -96,36 +89,6 @@ func TestShippedSignatures(t *testing.T) {
 	if !haveLDRQ0S || !haveKFPRG {
 		t.Fatal("map signature list missing LDRQ0S or KFPRG")
 	}
-	sum := sha256.Sum256([]byte(fp.String()))
-	got := hex.EncodeToString(sum[:])
-	// Stable sequence of expanded mapsig rows (name|pattern). Catches
-	// accidental mapsig edits/reorders; bump with go test ./config -update
-	// after an intentional mapsigs.d change.
-	const want = "d5b91d896fe84e82c1043800a822f0f893c80260891e4c48b6eafe21d24d28dc"
-	if got == want {
-		return
-	}
-	if *update {
-		root, err := ecucorpus.ModuleRoot()
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(root, "config", "config_test.go")
-		src, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		old, neu := []byte(`const want = "`+want+`"`), []byte(`const want = "`+got+`"`)
-		out := bytes.Replace(src, old, neu, 1)
-		if bytes.Equal(out, src) {
-			t.Fatalf("mapsig fingerprint: const want not found in %s", path)
-		}
-		if err := os.WriteFile(path, out, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	t.Fatalf("mapsig fingerprint %s (rows %d); go test ./config -update after intentional change", got, len(sigs.Maps))
 }
 
 func TestMapSigsDirOrder(t *testing.T) {

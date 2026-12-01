@@ -1,0 +1,3 @@
+# ME7.4.4 skeleton. 0xDA from DWKR_dwkr. The page word is 0x0206, so the pointer is a frame.
+mapsigs:
+- {name: DWKRMSN, pattern: E6FC6E03E6FD0602D740E100F2FE6A05DA86, frame: true}

@@ -24,6 +24,8 @@
 #               Omitted means true.
 # entry_after   Byte strings. One of them has to sit just before the label,
 #               such as a RETS or erased flash.
+# rom           CPU addresses of a callee that is not in the flash image.
+#               CALLS to each address is a hit. Replaces needle_hex.
 #
 # data          The label is a table or other bytes.
 # functions     The label is a function entry. map_interp_* is a shared
@@ -152,6 +154,32 @@ functions:
       # 25A and the 24BCD images. Two copies. The curve16 prologue on 22m is F0 3E.
       - needle_hex: "F0 3D C0 72 5C 12 00 C2 98 4C"
         unique: false
+
+  # ME7.2 segment-1 ROM. The body is not in the flash image. Each address is
+  # called with an R12 pointer and an R13 page, and that pointer lands in the
+  # calibration window on every 0261204790 image. The same addresses are absent
+  # on ME7.4.4, ME7.8, and the VAG images.
+  - name: map_interp_rom
+    rom:
+      - "0x01B3F0"
+      - "0x01B474"
+      - "0x01B624"
+      - "0x01B698"
+      - "0x01B78A"
+      - "0x01B804"
+      - "0x01B8F0"
+      - "0x01BA0C"
+      - "0x01BA98"
+      - "0x01BB34"
+      - "0x01BB5A"
+      - "0x01BB96"
+      - "0x01BBBC"
+      - "0x01BBEE"
+      - "0x01BC20"
+      - "0x01BC94"
+      - "0x01BD08"
+      - "0x01BE3C"
+      - "0x01BE6C"
 
   # Caller functions. The name is the Funktionsrahmen module, then the entry.
   # config/maps.yaml gives the byte distance from that entry to the CALLS.

@@ -143,6 +143,31 @@ func TestIndexAgrees(t *testing.T) {
 	}
 }
 
+func TestROMNeedle(t *testing.T) {
+	ns, err := Parse([]byte("functions:\n  - name: map_interp_rom\n    rom: [\"0x01B624\", \"0x01BB34\"]\n"), "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ns) != 1 || len(ns[0].ROM) != 2 || ns[0].ROM[0] != 0x01B624 || len(ns[0].Pattern) != 0 {
+		t.Fatalf("%+v", ns)
+	}
+	img := make([]byte, 8)
+	img[0] = 0xDA
+	img[1] = 0x01
+	img[2] = 0x24
+	img[3] = 0xB6
+	if got := CallsTo(img, 0x01B624); len(got) != 1 || got[0] != 0 {
+		t.Fatalf("calls %v", got)
+	}
+	lines := ns[0].Report(img)
+	if len(lines) != 1 || !strings.Contains(lines[0], "cpu 0x1B624") {
+		t.Fatalf("%v", lines)
+	}
+	if _, err := Parse([]byte("functions:\n  - name: f\n    rom: [\"0x01B625\"]\n"), "m"); err == nil {
+		t.Fatal("accepted an odd address")
+	}
+}
+
 func TestPatternMacros(t *testing.T) {
 	ns, err := Parse([]byte("functions:\n  - name: f\n    needle_hex: \"{push:9876} {sub:4} {extp:0206}\"\n"), "m")
 	if err != nil {
