@@ -2,6 +2,13 @@
 # Each is read from ecu-corpus/images/<part>/<image>.bin. Goldens use the same name:
 # ecu/me7info/<image>.ecu. The address oracle is the image's corpus def.
 - 006410010A0-0000
+- 022906032DF-0003
+- 0261204790-67303621
+- 0261204790-74003603
+- 0261204790-91003718
+- 0261206241-56016700
+- 0261208300-A8225B04
+- 0261208376-299BFK41
 - 06A906032DL-0006
 - 06A906032FC-0001
 - 06A906032FC-0002

@@ -32,12 +32,16 @@ func EPK(img []byte) string {
 }
 
 // LayoutID is the id layouts.yaml lists an image by: the Bosch software
-// number, or the EPK string when the image carries none.
+// number, or the EPK string when the image carries none. An image with
+// neither uses the tag-0x60 table me7sum reads.
 func LayoutID(img []byte) string {
 	if sw := ident.Find(img).SWNumber; sw != "" {
 		return sw
 	}
-	return EPK(img)
+	if epk := EPK(img); epk != "" {
+		return epk
+	}
+	return ident.TableSW(img)
 }
 
 // LoadLayouts reads block -> layout ids from layouts.yaml.

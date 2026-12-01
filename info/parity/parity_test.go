@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.nyet.org/me7-logger/config"
 	"go.nyet.org/me7-logger/internal/ecucorpus"
 	"go.nyet.org/me7-logger/needle"
 	"go.nyet.org/me7-logger/record"
@@ -670,7 +671,9 @@ func TestLayoutBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	hits := map[string][]bool{}
+	rom := map[string]bool{}
 	count := make([]int, len(variants))
+	nBlock := 0
 	for _, b := range bins {
 		img, err := os.ReadFile(b)
 		if err != nil {
@@ -680,9 +683,18 @@ func TestLayoutBlocks(t *testing.T) {
 		if id == "" {
 			t.Fatalf("%s: no software number or EPK", filepath.Base(b))
 		}
-		if _, ok := hits[id]; ok {
+		if _, ok := hits[id]; ok || rom[id] {
 			t.Fatalf("%s: id %s repeated", filepath.Base(b), id)
 		}
+		fam, _, err := config.RomFamily(img)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fam != "" {
+			rom[id] = true
+			continue
+		}
+		nBlock++
 		h := make([]bool, len(variants))
 		for i, v := range variants {
 			if len(v.Find(img)) > 0 {
@@ -695,7 +707,7 @@ func TestLayoutBlocks(t *testing.T) {
 	varying := func(id string) map[int]bool {
 		out := map[int]bool{}
 		for i, ok := range hits[id] {
-			if ok && count[i] < len(bins) {
+			if ok && count[i] < nBlock {
 				out[i] = true
 			}
 		}

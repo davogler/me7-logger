@@ -55,6 +55,7 @@
 # 006410010A0, the naturally aspirated V8. Same needles as 24E/24G/24KS.
 # The LDR finders do not open.
 05A:
+  - "1037367514" # 022906032DF
   - "1037371702" # 006410010A0
 # 24b, 24B, 24C, and 24D. 8N0906018Q is F21e3.
 # 8L0906018Q and 1ML906032 share the 24BCD needle set (not 8L0906018M / F19x6).
