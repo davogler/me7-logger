@@ -68,8 +68,8 @@ Usage:
 }
 
 const nameArg = `
-NAME is 8D0907551H-0003. Without the software index, 8D0907551H matches
-every index of that part. A .bin suffix is ignored.
+NAME is a prefix of the stem. 8D0907551H-0003 is that image. 8D0 matches
+every stem that starts with it. A .bin suffix is ignored.
 `
 
 const reportHelp = `
@@ -77,7 +77,7 @@ Prints the parity report. Each score is hits/total and a percent.
 With no arguments every image is listed. me7parity report NAME
 limits the report and lists the names that missed.
 
-ecu me7info   ME7Info rows, and the memory tier (D through A+).
+ecu me7info   ME7Info rows, and the memory tier (D, C, B, A).
               100% is the only hard mark. An image with no file is still listed.
 names         tuner map names: tier, axis, confidence, block.
 xdf damos     DAMOS or A2L maps at the same address.
@@ -144,27 +144,18 @@ func reportStems(rep *parity.Report) []string {
 	return out
 }
 
-// matchStems expands each NAME. NAME-VER matches that stem. NAME matches
-// every stem NAME-*. A .bin suffix is ignored. An exact stem does not
-// also match a longer one.
+// matchStems keeps every stem that starts with NAME. A longer NAME is
+// the longer match: 8D0907551H-0003 is that image, and 8D0 is every stem
+// that starts with it. A .bin suffix is ignored.
 func matchStems(stems, args []string) ([]string, error) {
-	have := map[string]bool{}
-	for _, s := range stems {
-		have[s] = true
-	}
 	var out []string
 	seen := map[string]bool{}
 	for _, arg := range args {
 		arg = strings.TrimSuffix(arg, ".bin")
 		var hit []string
-		if have[arg] {
-			hit = []string{arg}
-		} else {
-			prefix := arg + "-"
-			for _, s := range stems {
-				if strings.HasPrefix(s, prefix) {
-					hit = append(hit, s)
-				}
+		for _, s := range stems {
+			if arg != "" && strings.HasPrefix(s, arg) {
+				hit = append(hit, s)
 			}
 		}
 		if len(hit) == 0 {

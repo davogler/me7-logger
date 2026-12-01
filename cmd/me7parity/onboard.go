@@ -16,19 +16,14 @@ import (
 )
 
 const onboardHelp = `
-Scores corpus images that are not in the parity set yet, and prints
-the score. --submit adds the ones whose ME7Info rows all match.
-With no NAME, every such image is scored. A duplicate layout, a
-short score, or a missing block is left out.
-
-not scored
-    has-ecu         an .ecu is present, and a duplicate layout kept it out
-    needs-ME7Info   ME7Info.exe still has to run
-    unsupported     the image is not a usable size
-ME7Info
-    short      a ME7Info row missed
-    eligible   every ME7Info row matched
-    unscored   no .ecu to score
+Lists corpus images that are not in the parity set yet.
+Columns are name, family, score, and add. Score is the legacy
+file when that file is a full export, and how many benchmark
+names sit at one address when it is short or missing. The
+benchmark is the legacy floor plus the critical extras. add is
+yes when --submit would write the image. A score, a missing
+file, or a missing layout id does not hold it out. An unreadable
+bin stays off the list.
 
 Paths, ME7INFO_EXE, and WINE are in docs/parity.md.
 ` + nameArg
@@ -38,8 +33,6 @@ const (
 	statusNeeds       = "needs-ME7Info"
 	statusUnsupported = "unsupported"
 	statusEligible    = "eligible"
-	statusShort       = "short"
-	statusUnscored    = "unscored"
 )
 
 func cmdOnboard(args []string) error {
@@ -47,7 +40,7 @@ func cmdOnboard(args []string) error {
 	data := fs.StringP("data", "d", "testdata/parity", "parity root `<dir>`")
 	incoming := fs.String("incoming", "", "incoming `<dir>` (default <data>/incoming)")
 	corpus := fs.String("corpus", ecucorpus.Dir("."), "ecu-corpus checkout `<dir>`: corpus.tsv and images/<part>/<stem>.bin; XDFKIT_CORPUS sets the default")
-	submit := fs.Bool("submit", false, "add the eligible images")
+	submit := fs.Bool("submit", false, "add each image whose bin opens")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -90,34 +83,35 @@ func (o *onboard) all(only []string, submit bool) error {
 		}
 	}
 	var score []string
-	var skipped []candidate
+	add := map[string]bool{}
 	for _, row := range cands {
-		if row.status == statusHasECU && !strings.Contains(row.note, "dup:") {
-			score = append(score, row.name)
+		if row.status == statusUnsupported {
 			continue
 		}
-		skipped = append(skipped, row)
-	}
-	if err := o.printRows("not scored", skipped); err != nil {
-		return err
-	}
-	if len(score) == 0 {
-		return nil
-	}
-	if len(skipped) > 0 {
-		fmt.Println()
+		score = append(score, row.name)
+		add[row.name] = true
 	}
 	rows, err := o.triage(score)
 	if err != nil {
 		return err
 	}
+	scored := map[string]triageRow{}
 	var eligible []string
 	for _, row := range rows {
+		scored[row.name] = row
 		if row.status == statusEligible {
 			eligible = append(eligible, row.name)
 		}
 	}
-	return o.promoteReady(eligible, submit)
+	layouts, err := o.addable(eligible)
+	if err != nil {
+		return err
+	}
+	o.printWork(cands, scored, add)
+	if !submit {
+		return nil
+	}
+	return o.writeAdded(score, layouts)
 }
 
 type onboard struct {
@@ -127,7 +121,7 @@ type onboard struct {
 }
 
 type candidate struct {
-	name, status, id, epk, note string
+	name, status, id, family string
 }
 
 func (o *onboard) resolve(args []string) ([]string, error) {
@@ -169,29 +163,32 @@ func (o *onboard) picked(only []string) ([]candidate, error) {
 	return out, nil
 }
 
-func (o *onboard) printRows(heading string, rows []candidate) error {
+func (o *onboard) printWork(rows []candidate, scored map[string]triageRow, add map[string]bool) {
 	if len(rows) == 0 {
-		return nil
+		return
 	}
-	fmt.Println(heading)
-	nameW, statusW := len("name"), len("status")
+	sort.Slice(rows, func(i, j int) bool { return rows[i].name < rows[j].name })
+	nameW, famW := len("name"), len("family")
 	for _, row := range rows {
 		nameW = max(nameW, len(row.name))
-		statusW = max(statusW, len(row.status))
+		famW = max(famW, len(row.family))
 	}
-	fmt.Printf("%-*s  %-*s  %s\n", nameW, "name", statusW, "status", "epk")
+	fmt.Printf("%-*s  %-*s  score  add\n", nameW, "name", famW, "family")
 	for _, row := range rows {
-		epk := row.epk
-		if epk == "" {
-			epk = "-"
+		fam := row.family
+		if fam == "" {
+			fam = "-"
 		}
-		line := fmt.Sprintf("%-*s  %-*s  %s", nameW, row.name, statusW, row.status, epk)
-		if row.note != "" {
-			line += "  " + row.note
+		score := "-"
+		if got, ok := scored[row.name]; ok && got.frac != "" {
+			score = got.frac
 		}
-		fmt.Println(line)
+		yn := "no"
+		if add[row.name] {
+			yn = "yes"
+		}
+		fmt.Printf("%-*s  %-*s  %-5s  %s\n", nameW, row.name, famW, fam, score, yn)
 	}
-	return nil
 }
 
 func (o *onboard) candidates() ([]candidate, error) {
@@ -203,18 +200,7 @@ func (o *onboard) candidates() ([]candidate, error) {
 	for _, n := range scored {
 		scoredSet[n] = struct{}{}
 	}
-	scoredID := map[string]string{}
-	for _, n := range scored {
-		id, err := o.layoutOf(n)
-		if err != nil || id == "" {
-			continue
-		}
-		if _, ok := scoredID[id]; !ok {
-			scoredID[id] = n
-		}
-	}
 	var rows []candidate
-	ids := map[string][]string{}
 	for _, n := range o.c.Names() {
 		if _, ok := scoredSet[n]; ok {
 			continue
@@ -224,25 +210,6 @@ func (o *onboard) candidates() ([]candidate, error) {
 			return nil, err
 		}
 		rows = append(rows, row)
-		if row.id != "" {
-			ids[row.id] = append(ids[row.id], n)
-		}
-	}
-	for i, row := range rows {
-		var notes []string
-		if other := scoredID[row.id]; other != "" {
-			notes = append(notes, "dup:"+other)
-		}
-		if row.id != "" && len(ids[row.id]) > 1 {
-			var shared []string
-			for _, n := range ids[row.id] {
-				if n != row.name {
-					shared = append(shared, n)
-				}
-			}
-			notes = append(notes, "shared:"+strings.Join(shared, ","))
-		}
-		rows[i].note = strings.Join(notes, " ")
 	}
 	return rows, nil
 }
@@ -261,15 +228,18 @@ func (o *onboard) oneCandidate(name string) (candidate, error) {
 		row.status = statusUnsupported
 		return row, nil
 	}
-	if row.status == statusNeeds && st.Size() != 512*1024 && st.Size() != 1024*1024 {
-		row.status = statusUnsupported
-	}
 	img, err := os.ReadFile(path)
 	if err != nil {
 		return row, nil
 	}
+	row.family, err = config.Family(img)
+	if err != nil {
+		return row, err
+	}
+	if row.status == statusNeeds && st.Size() != 512*1024 && st.Size() != 1024*1024 {
+		row.status = statusUnsupported
+	}
 	row.id = parity.LayoutID(img)
-	row.epk = parity.EPK(img)
 	return row, nil
 }
 
@@ -376,17 +346,14 @@ func tail(s string, n int) string {
 }
 
 type triageRow struct {
-	name, status, frac, epk string
+	name, status, frac string
 }
 
 func (o *onboard) triage(names []string) ([]triageRow, error) {
-	var out []triageRow
 	oracles := map[string]string{}
-	var score []string
 	for _, name := range names {
 		src := o.ecuPath(name)
 		if src == "" {
-			out = append(out, triageRow{name: name, status: statusUnscored, frac: "0/0", epk: o.epkOf(name)})
 			continue
 		}
 		dst, err := o.copyOracle(name, src)
@@ -394,74 +361,27 @@ func (o *onboard) triage(names []string) ([]triageRow, error) {
 			return nil, err
 		}
 		oracles[name] = dst
-		score = append(score, name)
 	}
-	if len(score) > 0 {
-		got, err := o.scoreNames(score, oracles)
-		if err != nil {
-			return nil, err
-		}
-		for i := range got {
-			got[i].epk = o.epkOf(got[i].name)
-		}
-		out = append(out, got...)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].status != out[j].status {
-			return statusRank(out[i].status) < statusRank(out[j].status)
-		}
-		return out[i].name < out[j].name
-	})
-	var b strings.Builder
-	nameW, statusW, fracW := len("name"), len("status"), len("me7info")
-	for _, row := range out {
-		nameW = max(nameW, len(row.name))
-		statusW = max(statusW, len(row.status))
-		fracW = max(fracW, len(row.frac))
-		fmt.Fprintf(&b, "%s\t%s\t%s\n", row.name, row.status, row.frac)
-	}
-	if len(out) > 0 {
-		fmt.Printf("ME7Info\n%-*s  %-*s  %*s  %s\n", nameW, "name", statusW, "status", fracW, "me7info", "epk")
-		for _, row := range out {
-			epk := row.epk
-			if epk == "" {
-				epk = "-"
-			}
-			fmt.Printf("%-*s  %-*s  %*s  %s\n", nameW, row.name, statusW, row.status, fracW, row.frac, epk)
-		}
-	}
-	if err := os.MkdirAll(o.in, 0o755); err != nil {
-		return nil, err
-	}
-	if err := os.WriteFile(filepath.Join(o.in, "triage.tsv"), []byte(b.String()), 0o644); err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (o *onboard) epkOf(name string) string {
-	path, err := o.c.Path(name)
-	if err != nil {
-		return ""
-	}
-	img, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	return parity.EPK(img)
-}
-
-func (o *onboard) promoteReady(names []string, submit bool) error {
 	if len(names) == 0 {
-		return nil
+		return nil, nil
+	}
+	return o.scoreNames(names, oracles)
+}
+
+// addable is the full ME7Info images that also receive a layout id. A shared
+// layout, a missing id, or a missing block stays off this list. The name is
+// still written.
+func (o *onboard) addable(names []string) ([]promoteSpec, error) {
+	if len(names) == 0 {
+		return nil, nil
 	}
 	scored, err := yamlNames(filepath.Join(o.data, "images.yaml"))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	blocks, err := layoutIDBlocks()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	nameBlock := map[string]string{}
 	for _, n := range scored {
@@ -475,57 +395,102 @@ func (o *onboard) promoteReady(names []string, submit bool) error {
 		return layoutBlock(names[i], scored, nameBlock) != "" && layoutBlock(names[j], scored, nameBlock) == ""
 	})
 	claimed := map[string]string{}
-	var todo []string
-	var failed int
+	var todo []promoteSpec
 	for _, name := range names {
 		id, err := o.layoutOf(name)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if id == "" {
-			fmt.Fprintf(os.Stderr, "%s: no layout id\n", name)
-			failed++
-			continue
-		}
-		if prev := claimed[id]; prev != "" {
-			fmt.Printf("%s: same layout as %s\n", name, prev)
-			continue
-		}
-		if layoutBlock(name, scored, nameBlock) == "" {
-			fmt.Fprintf(os.Stderr, "%s: no layout block\n", name)
-			failed++
+		block := layoutBlock(name, scored, nameBlock)
+		if id == "" || block == "" || claimed[id] != "" || o.oracleFile(name) == "" {
 			continue
 		}
 		claimed[id] = name
-		todo = append(todo, name)
+		todo = append(todo, promoteSpec{name, block, id})
 	}
-	if !submit {
-		return nil
-	}
-	for _, name := range todo {
-		if err := o.promote([]string{name}); err != nil {
-			fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
-			failed++
-			continue
-		}
-		fmt.Printf("added %s\n", name)
-	}
-	if failed > 0 {
-		return fmt.Errorf("%d not added", failed)
-	}
-	return nil
+	return todo, nil
 }
 
-func statusRank(status string) int {
-	switch status {
-	case statusShort:
-		return 0
-	case statusEligible:
-		return 1
-	case statusUnscored:
-		return 2
+// writeAdded puts every name in images.yaml. A layout id and the oracle are
+// written only for specs, which already have a new id and a full file.
+func (o *onboard) writeAdded(names []string, specs []promoteSpec) error {
+	if len(names) == 0 {
+		return nil
 	}
-	return 3
+	imgPath := filepath.Join(o.data, "images.yaml")
+	root, err := ecucorpus.ModuleRoot()
+	if err != nil {
+		return err
+	}
+	layPath := filepath.Join(root, "config", config.LayoutsFile)
+	imgBak, err := os.ReadFile(imgPath)
+	if err != nil {
+		return err
+	}
+	layBak, err := os.ReadFile(layPath)
+	if err != nil {
+		return err
+	}
+	prev, err := yamlNames(imgPath)
+	if err != nil {
+		return err
+	}
+	images := string(imgBak)
+	for _, name := range names {
+		images, err = insertSorted(images, name, "- "+name)
+		if err != nil {
+			return err
+		}
+	}
+	layouts := string(layBak)
+	for _, spec := range specs {
+		layouts, err = insertLayout(layouts, spec.block, spec.id, barePart(spec.name))
+		if err != nil {
+			return err
+		}
+	}
+	changed := false
+	var copied []string
+	restore := func() {
+		if !changed {
+			return
+		}
+		_ = os.WriteFile(imgPath, imgBak, 0o644)
+		_ = os.WriteFile(layPath, layBak, 0o644)
+		for _, p := range copied {
+			_ = os.Remove(p)
+		}
+	}
+	if err := os.WriteFile(imgPath, []byte(images), 0o644); err != nil {
+		return err
+	}
+	changed = true
+	if err := os.WriteFile(layPath, []byte(layouts), 0o644); err != nil {
+		restore()
+		return err
+	}
+	golden := filepath.Join(o.data, "ecu", "me7info")
+	for _, spec := range specs {
+		dst := filepath.Join(golden, spec.name+".ecu")
+		if err := copyFile(dst, o.oracleFile(spec.name)); err != nil {
+			restore()
+			return err
+		}
+		copied = append(copied, dst)
+	}
+	rep, err := parity.Run(o.data, o.c)
+	if err != nil {
+		restore()
+		return err
+	}
+	if miss := me7Misses(rep, goldens(o.data, prev), specs); len(miss) > 0 {
+		restore()
+		return fmt.Errorf("ME7Info parity:\n%s", strings.Join(miss, "\n"))
+	}
+	for _, name := range names {
+		fmt.Printf("added %s\n", name)
+	}
+	return nil
 }
 
 func layoutBlock(name string, scored []string, nameBlock map[string]string) string {
@@ -573,31 +538,32 @@ func (o *onboard) scoreNames(names []string, oracles map[string]string) ([]triag
 	if err := os.WriteFile(filepath.Join(tmp, "images.yaml"), []byte(list.String()), 0o644); err != nil {
 		return nil, err
 	}
-	ecu := filepath.Join(tmp, "ecu", "me7info")
-	if err := os.MkdirAll(ecu, 0o755); err != nil {
-		return nil, err
-	}
-	for _, n := range names {
-		if err := os.Symlink(oracles[n], filepath.Join(ecu, n+".ecu")); err != nil {
+	if len(oracles) > 0 {
+		ecu := filepath.Join(tmp, "ecu", "me7info")
+		if err := os.MkdirAll(ecu, 0o755); err != nil {
 			return nil, err
+		}
+		for n, src := range oracles {
+			if err := os.Symlink(src, filepath.Join(ecu, n+".ecu")); err != nil {
+				return nil, err
+			}
 		}
 	}
 	rep, err := parity.Run(tmp, o.c)
 	if err != nil {
 		return nil, err
 	}
-	got := map[string]parity.Fraction{}
+	got := map[string]parity.Image{}
 	for _, im := range rep.ME7Info {
-		got[strings.TrimSuffix(im.Name, ".bin")] = im.Fraction
+		got[strings.TrimSuffix(im.Name, ".bin")] = im
 	}
 	var out []triageRow
 	for _, n := range names {
-		frac, ok := got[n]
-		row := triageRow{name: n, status: statusUnscored, frac: "0/0"}
+		im, ok := got[n]
+		row := triageRow{name: n, frac: "0/0"}
 		if ok {
-			row.frac = fmt.Sprintf("%d/%d", frac.Hit, frac.Total)
-			row.status = statusShort
-			if frac.Total > 0 && frac.Hit == frac.Total {
+			row.frac = fmt.Sprintf("%d/%d", im.Hit, im.Total)
+			if oracles[n] != "" && im.Total >= parity.MinFullExport && im.Hit == im.Total {
 				row.status = statusEligible
 			}
 		}
@@ -617,155 +583,6 @@ func absJoin(elem ...string) string {
 
 type promoteSpec struct {
 	name, block, id string
-}
-
-func (o *onboard) promote(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("promote wants NAME")
-	}
-	ready, err := o.readySet()
-	if err != nil {
-		return err
-	}
-	scored, err := yamlNames(filepath.Join(o.data, "images.yaml"))
-	if err != nil {
-		return err
-	}
-	scoredSet := map[string]struct{}{}
-	for _, n := range scored {
-		scoredSet[n] = struct{}{}
-	}
-	blocks, err := layoutIDBlocks()
-	if err != nil {
-		return err
-	}
-	scoredID := map[string]string{}
-	nameBlock := map[string]string{}
-	for _, n := range scored {
-		id, err := o.layoutOf(n)
-		if err != nil || id == "" {
-			continue
-		}
-		if _, ok := scoredID[id]; !ok {
-			scoredID[id] = n
-		}
-		nameBlock[n] = blocks[id]
-	}
-	var specs []promoteSpec
-	seen := map[string]string{}
-	for _, name := range args {
-		if _, ok := scoredSet[name]; ok {
-			return fmt.Errorf("%s is already in images.yaml", name)
-		}
-		if ready[name] != statusEligible {
-			return fmt.Errorf("%s is not eligible in triage.tsv", name)
-		}
-		if o.oracleFile(name) == "" {
-			return fmt.Errorf("%s: no oracle .ecu", name)
-		}
-		id, err := o.layoutOf(name)
-		if err != nil {
-			return err
-		}
-		if id == "" {
-			return fmt.Errorf("%s: no layout id", name)
-		}
-		if other := scoredID[id]; other != "" {
-			return fmt.Errorf("%s: layout id %s is already scored as %s", name, id, other)
-		}
-		if prev := seen[id]; prev != "" {
-			return fmt.Errorf("%s: layout id %s is shared with %s", name, id, prev)
-		}
-		seen[id] = name
-		block := nameBlock[nearestName(name, scored)]
-		if block == "" {
-			return fmt.Errorf("%s: no layout block", name)
-		}
-		specs = append(specs, promoteSpec{name, block, id})
-	}
-	imgPath := filepath.Join(o.data, "images.yaml")
-	root, err := ecucorpus.ModuleRoot()
-	if err != nil {
-		return err
-	}
-	layPath := filepath.Join(root, "config", config.LayoutsFile)
-	imgBak, err := os.ReadFile(imgPath)
-	if err != nil {
-		return err
-	}
-	layBak, err := os.ReadFile(layPath)
-	if err != nil {
-		return err
-	}
-	images := string(imgBak)
-	layouts := string(layBak)
-	for _, spec := range specs {
-		images, err = insertSorted(images, spec.name, "- "+spec.name)
-		if err != nil {
-			return err
-		}
-		layouts, err = insertLayout(layouts, spec.block, spec.id, barePart(spec.name))
-		if err != nil {
-			return err
-		}
-	}
-	changed := false
-	var added []string
-	restore := func() {
-		if !changed {
-			return
-		}
-		_ = os.WriteFile(imgPath, imgBak, 0o644)
-		_ = os.WriteFile(layPath, layBak, 0o644)
-		for _, p := range added {
-			_ = os.Remove(p)
-		}
-	}
-	if err := os.WriteFile(imgPath, []byte(images), 0o644); err != nil {
-		return err
-	}
-	changed = true
-	if err := os.WriteFile(layPath, []byte(layouts), 0o644); err != nil {
-		restore()
-		return err
-	}
-	golden := filepath.Join(o.data, "ecu", "me7info")
-	for _, spec := range specs {
-		dst := filepath.Join(golden, spec.name+".ecu")
-		if err := copyFile(dst, o.oracleFile(spec.name)); err != nil {
-			restore()
-			return err
-		}
-		added = append(added, dst)
-	}
-	rep, err := parity.Run(o.data, o.c)
-	if err != nil {
-		restore()
-		return err
-	}
-	if miss := me7Misses(rep, goldens(o.data, scored), specs); len(miss) > 0 {
-		restore()
-		return fmt.Errorf("ME7Info parity:\n%s", strings.Join(miss, "\n"))
-	}
-	return nil
-}
-
-func (o *onboard) readySet() (map[string]string, error) {
-	b, err := os.ReadFile(filepath.Join(o.in, "triage.tsv"))
-	if err != nil {
-		return nil, fmt.Errorf("triage.tsv: %w", err)
-	}
-	out := map[string]string{}
-	for _, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
-		if line == "" {
-			continue
-		}
-		f := strings.Split(line, "\t")
-		if len(f) >= 2 {
-			out[f[0]] = f[1]
-		}
-	}
-	return out, nil
 }
 
 func (o *onboard) oracleFile(name string) string {

@@ -760,10 +760,19 @@ func TestME7InfoParity(t *testing.T) {
 	if len(rep.ME7Info) == 0 || len(rep.ME7Info) != len(rep.Tuner) {
 		t.Fatalf("me7info %d tuner %d", len(rep.ME7Info), len(rep.Tuner))
 	}
+	mem, err := loadMemory(filepath.Join("..", "..", "testdata", "parity"))
+	if err != nil || len(mem.stages) == 0 {
+		t.Fatal(err)
+	}
 	bare := 0
 	for _, im := range rep.ME7Info {
-		if im.Total == 0 {
+		stem := strings.TrimSuffix(im.Name, ".bin")
+		st, err := os.Stat(filepath.Join("..", "..", "testdata", "parity", "ecu", "me7info", stem+".ecu"))
+		if err != nil || st.Size() == 0 {
 			bare++
+			if im.Total != len(mem.bench.names) {
+				t.Errorf("%s benchmark %s", im.Name, im.Fraction)
+			}
 			if im.Corpus.Total == 0 {
 				t.Errorf("%s corpus empty", im.Name)
 			}
@@ -788,34 +797,57 @@ func TestFraction(t *testing.T) {
 }
 
 func TestRAMGrade(t *testing.T) {
-	stages, err := loadMemory(filepath.Join("..", "..", "testdata", "parity"))
+	mem, err := loadMemory(filepath.Join("..", "..", "testdata", "parity"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(stages) != 3 {
-		t.Fatalf("stages %d", len(stages))
+	if len(mem.stages) != 3 || mem.stages[0].names[0] != "nmot_w" || len(mem.bench.names) != 36 {
+		t.Fatalf("stages %+v bench %d", mem.stages, len(mem.bench.names))
 	}
-	if g := ramGrade(stages, nil, Fraction{}, Fraction{}); g != "-" {
+	if g := ramGrade(mem, nil); g != "-" {
 		t.Fatalf("open %q", g)
 	}
-	names := append(append([]string{}, stages[0].names...), stages[0].any[0][0], stages[0].any[1][0])
+	s := mem.stages[0]
+	names := append(append([]string{}, s.names...), s.any[0][0], s.any[1][0])
 	var items []record.Item
-	for _, n := range names {
+	for _, n := range names[1:] {
 		items = append(items, record.Item{Name: n, Addr: 0x10, ResultType: 1})
 	}
-	items = append(items, record.Item{Name: names[0], Addr: 0x10, ResultType: 2})
+	if g := ramGrade(mem, ramAddrs(items)); g != "-" {
+		t.Fatalf("partial %q", g)
+	}
+	items = append(items, record.Item{Name: names[0], Addr: 0x10, ResultType: 1})
 	located := ramAddrs(items)
-	if g := ramGrade(stages, located, Fraction{}, Fraction{}); g != "D" {
+	if g := ramGrade(mem, located); g != "D" {
 		t.Fatalf("stage 1 %q", g)
 	}
-	if g := ramGrade(stages, located, Fraction{4, 4}, Fraction{1, 9}); g != "A" {
-		t.Fatalf("extras %q", g)
+	full := locateStages(mem.stages)
+	if g := ramGrade(mem, full); g != "B" {
+		t.Fatalf("stages %q", g)
 	}
-	if g := ramGrade(stages, located, Fraction{4, 4}, Fraction{9, 9}); g != "A+" {
-		t.Fatalf("catalog %q", g)
+	for _, n := range mem.bench.names {
+		if len(full[n]) == 0 {
+			full[n] = map[uint32]struct{}{0x10: {}}
+		}
+	}
+	if g := ramGrade(mem, full); g != "A" {
+		t.Fatalf("bench %q", g)
 	}
 	items = append(items, record.Item{Name: names[0], Addr: 0x20, ResultType: 1})
-	if g := ramGrade(stages, ramAddrs(items), Fraction{}, Fraction{}); g != "-" {
+	if g := ramGrade(mem, ramAddrs(items)); g != "-" {
 		t.Fatalf("second address %q", g)
 	}
+}
+
+func locateStages(stages []ramStage) map[string]map[uint32]struct{} {
+	var items []record.Item
+	for _, s := range stages {
+		for _, n := range s.names {
+			items = append(items, record.Item{Name: n, Addr: 0x10, ResultType: 1})
+		}
+		for _, fam := range s.any {
+			items = append(items, record.Item{Name: fam[0], Addr: 0x10, ResultType: 1})
+		}
+	}
+	return ramAddrs(items)
 }

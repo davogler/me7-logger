@@ -43,6 +43,24 @@ The corpus is --corpus, else CORPUS, else ../ecu-corpus when that
 checkout exists, else ecu-corpus/.
 ` + nameArg
 
+// wantInSet keeps selected names that are in allowed. With no args the
+// caller scores the whole allowed set. Args that miss it are no match.
+func wantInSet(selected []string, allowed map[string]bool, args []string) (map[string]bool, error) {
+	want := map[string]bool{}
+	if len(args) == 0 {
+		return want, nil
+	}
+	for _, s := range selected {
+		if allowed[s] {
+			want[s] = true
+		}
+	}
+	if len(want) == 0 {
+		return nil, fmt.Errorf("%s: no match", strings.Join(args, " "))
+	}
+	return want, nil
+}
+
 func cmdCorpus(args []string) error {
 	fs := cli.NewFlagSet("me7parity", "corpus", "[--submit] [NAME...]", corpusHelp)
 	data := fs.StringP("data", "d", "testdata/parity", "parity root `<dir>`")
@@ -78,7 +96,7 @@ func cmdCorpus(args []string) error {
 		for _, p := range paths {
 			stems = append(stems, strings.TrimSuffix(filepath.Base(p), ".bin"))
 		}
-		selected, err := matchStems(stems, fs.Args())
+		selected, err := matchStems(c.Names(), fs.Args())
 		if err != nil {
 			return err
 		}
@@ -86,11 +104,9 @@ func cmdCorpus(args []string) error {
 		for _, s := range stems {
 			inSet[s] = true
 		}
-		want := map[string]bool{}
-		if len(fs.Args()) > 0 {
-			for _, s := range selected {
-				want[s] = true
-			}
+		want, err := wantInSet(selected, inSet, fs.Args())
+		if err != nil {
+			return err
 		}
 		return gradeStaged(*data, *staged, c, inSet, want)
 	}
@@ -113,13 +129,17 @@ func cmdCorpus(args []string) error {
 		}
 		return userDir, cats, nil
 	}
-	selected, err := matchStems(reportStems(rep), fs.Args())
+	selected, err := matchStems(c.Names(), fs.Args())
 	if err != nil {
 		return err
 	}
-	want := map[string]bool{}
-	for _, s := range selected {
-		want[s] = true
+	inReport := map[string]bool{}
+	for _, s := range reportStems(rep) {
+		inReport[s] = true
+	}
+	want, err := wantInSet(selected, inReport, fs.Args())
+	if err != nil {
+		return err
 	}
 	if *grades {
 		if *submit {

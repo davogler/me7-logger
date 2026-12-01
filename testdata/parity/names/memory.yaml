@@ -1,4 +1,11 @@
-# Stages 1, 2, 3 are ecu me7info tiers D, C, B. any is one slot.
+# Stages 1, 2, 3 are D, C, B. any is one slot.
+# benchmark is the score when no full legacy file exists. One name each.
+# The floor, then the critical extras. S names are not on this list.
+benchmark:
+  names: [nmot_w, gangi, wped_w, wdkba, rl_w, tmot, tans, vfzg, vfil_w, ub, wub,
+    zwout, zwist, wkr_0, wkr_1, wkr_2, wkr_3, lamsbg_w, te_w, ti_b1, mshfm_w,
+    fho_w, fra_w, fr_w, frm_w, rlsol_w, pvdkds_w,
+    plsol_w, pvdks_w, pu_w, ldtvm, ldtv, ldtvr_w, ldimx_w, ldimn_w, rlmx_w]
 stages:
   1:
     names: [nmot_w, gangi, wped_w, wdkba, rl_w, tmot, tans]

@@ -1,17 +1,17 @@
 # me7parity
 
-`me7parity` reads `testdata/parity` and is not in the me7info release. `NAME` is `8D0907551H-0003`. Without the software index, `8D0907551H` matches every index of that part. A `.bin` suffix is ignored. Corpus path and publish flow: [DEVELOPER.md](../DEVELOPER.md). Tuner tiers: [tuner-stages.md](tuner-stages.md). Layout blocks: [layout-blocks.md](layout-blocks.md).
+`me7parity` reads `testdata/parity` and is not in the me7info release. `NAME` is a prefix of the stem. `8D0907551H-0003` is that image. `8D0` matches every stem that starts with it. A `.bin` suffix is ignored. Corpus path and publish flow: [DEVELOPER.md](../DEVELOPER.md). Tuner tiers: [tuner-stages.md](tuner-stages.md). Layout blocks: [layout-blocks.md](layout-blocks.md).
 
 ## Report
 
 Each score is hits/total and a percent. No arguments: every image. `me7parity report NAME` limits the report, lists misses under open and block, and lists xdfkit lint findings (rule, id, message). A finding is not applied.
 
-`ecu me7info` is the only hard mark: 100% means every row of that image's legacy ME7Info file matched. An image with no file is still listed. Its ecu-specific score is blank. The tier, vs corpus, and extras still show what was located.
+`ecu me7info` is the only hard mark: 100% means every row of that image's legacy ME7Info file matched. A file under 256 rows does not set that score. An image with no file, or only a short file, is still listed. Its score is how many `benchmark` names in `names/memory.yaml` sit at one address. That list is the legacy floor plus the critical extras. The tier is D, C, B for stages 1, 2, 3. A is a full hit on the benchmark list. `-` means that stage is open.
 
 | Column | Meaning |
 | --- | --- |
 | vs ecu-specific | matched rows / rows in the file; `(+N)` is catalog names located here that the file does not name |
-| tier | on `ecu me7info`, after the ecu-specific percent. D, C, B, A, A+. D is the plot columns, C adds timing, B adds fueling, A is every extras name, A+ is every catalog name. `-` means D is open. Blank when `names/memory.yaml` is absent. A name at one address counts, including a second row there. A second address does not |
+| tier | on `ecu me7info`, after the ecu-specific percent. D, C, B, A. D is stage 1, C adds stage 2, B adds stage 3. A is every benchmark name. `-` means D is open. Blank when `names/memory.yaml` is absent. A name at one address counts, including a second row there. A second address does not |
 | vs corpus | catalog names located on this image / the full catalog |
 | extras | measurement-list names located on this image |
 | names | hits in `names/tuner.yaml` |
@@ -95,22 +95,11 @@ open and block are the names that did not hit. `absent` is listed for this layou
 
 ## Onboard
 
-`me7parity onboard` scores corpus images not yet in `images.yaml`. `--submit` adds those whose ME7Info rows all match. The layout block is the scored image with the longest shared name prefix. Each new `layouts.yaml` id is commented with that image's part number. Duplicate layout, second image of that layout, short score, or missing block: reported and left out. Under 100% ME7Info restores both YAML files and the new golden.
+`me7parity onboard` lists corpus images not yet in `images.yaml`. It runs ME7Info when no `.ecu` is present. Columns are name, family, score, and add. Score is the legacy file when that file is a full export, and how many benchmark names sit at one address when it is short or missing. `add` is `yes` when `--submit` would write the image. A score, a missing `.ecu`, a missing layout id, a shared layout, or a missing block does not leave the name out. An unreadable bin stays off the list. The oracle and the `layouts.yaml` id are written when the file is a full score and the id is new. Each new id is commented with that image's part number. A golden that already had an `.ecu` and drops under 100% restores the files. A new row with no file, or a short file, does not.
 
-Flash path: `<corpus>/images/<part>/NAME.bin` (`<part>` = first 9 characters of the part number); stem must be a row of `<corpus>/corpus.tsv`. Filesystem paths are rejected. `--corpus` is `XDFKIT_CORPUS`, else `./ecu-corpus`. `ME7INFO_EXE` defaults to `../ME7L/bin/ME7Info.exe`; `WINE` defaults to `wine`. An existing `.ecu` is left in place.
+Flash path: `<corpus>/images/<part>/NAME.bin` (`<part>` is the part number, with a trailing letter index removed); stem must be a row of `<corpus>/corpus.tsv`. Filesystem paths are rejected. `--corpus` is `XDFKIT_CORPUS`, else `./ecu-corpus`. `ME7INFO_EXE` defaults to `../ME7L/bin/ME7Info.exe`; `WINE` defaults to `wine`. An existing `.ecu` is left in place.
 
-### not scored
+Columns: name, family, score, add. Family is the romsys name (`ME7.2`, `ME7.4.4`, `ME7.8`) or the Bosch ident family (`ME7.1`, `ME7.5`). `-` when neither is present.
 
-Columns: name, status, epk.
-
-- `has-ecu`: `.ecu` already there; duplicate layout kept it out
-- `needs-ME7Info`: ME7Info.exe still has to run
-- `unsupported`: image is not 512 KiB or 1 MiB
-
-### ME7Info
-
-Columns: name, status, me7info (matched / ME7Info rows), epk.
-
-- `short`: a ME7Info row missed
-- `eligible`: every ME7Info row matched
-- `unscored`: no `.ecu` to score
+- score: rows of a full legacy file, or the benchmark name count when the file is short or missing. `-` when the image was not scored.
+- add `yes`: `--submit` writes the name. An unreadable bin is `no`.

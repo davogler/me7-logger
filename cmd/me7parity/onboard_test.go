@@ -733,7 +733,11 @@ func TestVerifiedAdd(t *testing.T) {
 }
 
 func TestMatchStems(t *testing.T) {
-	stems := []string{"8D0907551H-0003", "8D0907551M-0002", "4D1907558-0002", "4D1907558-0004"}
+	stems := []string{
+		"8D0907551H-0003", "8D0907551M-0002",
+		"4D1907558-0002", "4D1907558-0004",
+		"022906032CS-0006", "022906032E-V007", "022906032EG-5626",
+	}
 	got, err := matchStems(stems, []string{"8D0907551H"})
 	if err != nil || len(got) != 1 || got[0] != "8D0907551H-0003" {
 		t.Fatalf("%v %v", got, err)
@@ -744,10 +748,22 @@ func TestMatchStems(t *testing.T) {
 	}
 	got, err = matchStems(stems, []string{"4D1907558"})
 	if err != nil || len(got) != 2 || got[0] != "4D1907558-0002" || got[1] != "4D1907558-0004" {
-		t.Fatalf("family %v %v", got, err)
+		t.Fatalf("part %v %v", got, err)
 	}
-	if _, err := matchStems(stems, []string{"8D0907551"}); err == nil {
-		t.Fatal("short part number matched")
+	got, err = matchStems(stems, []string{"8D0"})
+	if err != nil || len(got) != 2 || got[0] != "8D0907551H-0003" || got[1] != "8D0907551M-0002" {
+		t.Fatalf("short %v %v", got, err)
+	}
+	got, err = matchStems(stems, []string{"022906032"})
+	if err != nil || len(got) != 3 {
+		t.Fatalf("letter index %v %v", got, err)
+	}
+	got, err = matchStems(stems, []string{"022906032E"})
+	if err != nil || len(got) != 2 || got[0] != "022906032E-V007" || got[1] != "022906032EG-5626" {
+		t.Fatalf("longer %v %v", got, err)
+	}
+	if _, err := matchStems(stems, []string{"nope"}); err == nil {
+		t.Fatal("missing prefix matched")
 	}
 	if _, err := matchStems(stems, nil); err != nil || len(must(matchStems(stems, nil))) != 0 {
 		t.Fatal("empty args")

@@ -83,9 +83,10 @@ type Image struct {
 	// ConfByName is per tuner name on a Tuner row after confidence scoring.
 	ConfByName map[string]Conf
 	Block      Fraction
-	// Ram is the memory tier on an ME7Info row: D, C, B, A, A+, or "-"
-	// while D is open. Empty when names/memory.yaml is absent. Text
-	// prints it as tier, after the ecu-specific percent.
+	// Ram is the memory tier on an ME7Info row: D, C, B, A, or "-"
+	// while D is open. A is a full hit on the benchmark list. Empty
+	// when names/memory.yaml is absent. Text prints it as tier, after
+	// the ecu-specific percent.
 	Ram       string
 	Open      []OpenName
 	BlockOpen []OpenName
@@ -640,7 +641,7 @@ func run(dir string, images []string, defOf func(string) string, gen imageGen) (
 	if err != nil {
 		return nil, err
 	}
-	memStages, err := loadMemory(dir)
+	mem, err := loadMemory(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -689,13 +690,16 @@ func run(dir string, images []string, defOf func(string) string, gen imageGen) (
 			return nil, err
 		}
 		corp := cover(cat, [][]string{names})
+		located := ramAddrs(items)
 		row := Image{
 			Name: base, Corpus: corp,
-			Ram: ramGrade(memStages, ramAddrs(items), extra, corp),
+			Ram: ramGrade(mem, located),
 		}
-		if ok {
+		if ok && (frac.Total >= MinFullExport || len(mem.bench.names) == 0) {
 			row.Fraction = frac
 			row.Beyond = beyond
+		} else if len(mem.bench.names) > 0 || len(mem.bench.any) > 0 {
+			row.Fraction = stageSlots(mem.bench, located)
 		}
 		rep.ME7Info = append(rep.ME7Info, row)
 		def := defOf(stem)
@@ -805,6 +809,11 @@ func scoreME7(dir, stem string, items []record.Item, cat, meas map[string]struct
 	}
 	return Fraction{h, n}, beyondME7(items, want.Items, cat, meas), true, nil
 }
+
+// MinFullExport is the smallest row count treated as a legacy ME7Info file.
+// The committed goldens have 520 rows or more. A shorter file does not set
+// the memory denominator.
+const MinFullExport = 256
 
 // beyondME7 counts catalog names located here that this ME7Info file does not
 // name. A measurement name is not counted.
@@ -1307,26 +1316,38 @@ type ramStage struct {
 	any   [][]string
 }
 
+// memory is the stage rungs and the benchmark score list.
+type memory struct {
+	stages []ramStage
+	bench  ramStage
+}
+
 // loadMemory reads names/memory.yaml. A missing file leaves the tier column blank.
-func loadMemory(dir string) ([]ramStage, error) {
+// A name in two stages is an error. The benchmark may repeat a stage name.
+// Stages 1, 2, 3 are D, C, B.
+func loadMemory(dir string) (memory, error) {
 	b, err := os.ReadFile(filepath.Join(dir, namesDir, memoryFile))
 	if os.IsNotExist(err) {
-		return nil, nil
+		return memory{}, nil
 	}
 	if err != nil {
-		return nil, err
+		return memory{}, err
 	}
 	var doc struct {
+		Benchmark struct {
+			Names []string   `yaml:"names"`
+			Any   [][]string `yaml:"any"`
+		} `yaml:"benchmark"`
 		Stages map[int]struct {
 			Names []string   `yaml:"names"`
 			Any   [][]string `yaml:"any"`
 		} `yaml:"stages"`
 	}
 	if err := yaml.Unmarshal(b, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", memoryFile, err)
+		return memory{}, fmt.Errorf("%s: %w", memoryFile, err)
 	}
 	if len(doc.Stages) == 0 {
-		return nil, fmt.Errorf("%s: want stages", memoryFile)
+		return memory{}, fmt.Errorf("%s: want stages", memoryFile)
 	}
 	keys := make([]int, 0, len(doc.Stages))
 	for k := range doc.Stages {
@@ -1334,10 +1355,10 @@ func loadMemory(dir string) ([]ramStage, error) {
 	}
 	slices.Sort(keys)
 	seen := map[string]bool{}
-	var out []ramStage
+	var mem memory
 	for i, k := range keys {
 		if k != i+1 {
-			return nil, fmt.Errorf("%s: stage %d", memoryFile, k)
+			return memory{}, fmt.Errorf("%s: stage %d", memoryFile, k)
 		}
 		s := doc.Stages[k]
 		var st ramStage
@@ -1350,71 +1371,84 @@ func loadMemory(dir string) ([]ramStage, error) {
 		}
 		for _, n := range s.Names {
 			if err := add(n); err != nil {
-				return nil, err
+				return memory{}, err
 			}
 			st.names = append(st.names, n)
 		}
 		for _, fam := range s.Any {
 			if len(fam) == 0 {
-				return nil, fmt.Errorf("%s: empty any", memoryFile)
+				return memory{}, fmt.Errorf("%s: empty any", memoryFile)
 			}
 			for _, n := range fam {
 				if err := add(n); err != nil {
-					return nil, err
+					return memory{}, err
 				}
 			}
 			st.any = append(st.any, fam)
 		}
 		if len(st.names) == 0 && len(st.any) == 0 {
-			return nil, fmt.Errorf("%s: stage %d is empty", memoryFile, k)
+			return memory{}, fmt.Errorf("%s: stage %d is empty", memoryFile, k)
 		}
-		out = append(out, st)
+		mem.stages = append(mem.stages, st)
 	}
-	return out, nil
+	benchSeen := map[string]bool{}
+	for _, n := range doc.Benchmark.Names {
+		if n == "" || benchSeen[n] {
+			return memory{}, fmt.Errorf("%s: benchmark %q repeated", memoryFile, n)
+		}
+		benchSeen[n] = true
+		mem.bench.names = append(mem.bench.names, n)
+	}
+	if len(mem.bench.names) == 0 && len(mem.bench.any) == 0 {
+		return memory{}, fmt.Errorf("%s: benchmark is empty", memoryFile)
+	}
+	return mem, nil
 }
 
-// ramGrade is D, C, B for stages 1-3, A for a full extras list, A+ for a
-// full catalog, or "-" while D is open. No stages leaves the column blank.
-func ramGrade(stages []ramStage, located map[string]map[uint32]struct{}, extras, corpus Fraction) string {
-	if len(stages) == 0 {
+// ramGrade is D, C, B for stages 1-3. A is a full hit on the benchmark
+// list and does not wait for B. No stages leaves the column blank.
+func ramGrade(m memory, located map[string]map[uint32]struct{}) string {
+	if len(m.stages) == 0 {
 		return ""
 	}
 	letter := []string{"D", "C", "B"}
 	grade := "-"
-	for i, s := range stages {
+	for i, s := range m.stages {
 		if i >= len(letter) || !ramStageMet(s, located) {
 			break
 		}
 		grade = letter[i]
 	}
-	if extras.Total > 0 && extras.Hit == extras.Total {
-		grade = "A"
-	}
-	if corpus.Total > 0 && corpus.Hit == corpus.Total {
-		grade = "A+"
+	if len(m.bench.names) > 0 && ramStageMet(m.bench, located) {
+		return "A"
 	}
 	return grade
 }
 
-func ramStageMet(s ramStage, located map[string]map[uint32]struct{}) bool {
+// stageSlots counts a stage the way the tier does: one slot per name, and one
+// slot per any family. A slot hits when that name, or one family member, sits
+// at one address.
+func stageSlots(s ramStage, located map[string]map[uint32]struct{}) Fraction {
+	hit := 0
 	for _, n := range s.names {
-		if len(located[n]) != 1 {
-			return false
+		if len(located[n]) == 1 {
+			hit++
 		}
 	}
 	for _, fam := range s.any {
-		met := false
 		for _, n := range fam {
 			if len(located[n]) == 1 {
-				met = true
+				hit++
 				break
 			}
 		}
-		if !met {
-			return false
-		}
 	}
-	return true
+	return Fraction{Hit: hit, Total: len(s.names) + len(s.any)}
+}
+
+func ramStageMet(s ramStage, located map[string]map[uint32]struct{}) bool {
+	f := stageSlots(s, located)
+	return f.Hit == f.Total
 }
 
 // familyMet is true when one member is located, or every member is absent.
