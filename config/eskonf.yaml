@@ -14,9 +14,9 @@ empty: [E108DB00, E004DB00]
 path: E7F8XXXXDB00
 pathAt: 2
 # https://s4wiki.com/wiki/Tuning#ESKONF
-# 00 installed, 11 skip, 10 special, 55 the output-stage IC is absent.
-# Comment cells: name, XX = skip/empty (11), ?? = unnamed non-empty handler.
-values: "00 installed; 11 skip=XX; 10 special; 55 absent IC; ??=unnamed"
+# 00 installed, 11 skip, 10 special. Each is one pair, not a whole byte.
+# Comment cells: name, XX = empty handler, ?? = unnamed handler.
+values: "00 installed; 11 skip; 10 special; XX=empty; ??=unnamed"
 # 07K906032B loads the same record through D4 4D / D4 5D.
 also:
   pattern: 00FE5C1F00DFD44DXXXXD45DXXXX
