@@ -58,9 +58,28 @@ type Result struct {
 	MapShards []string
 }
 
+// Unsupported is a recognized family whose maps are not located.
+// Generate returns it before any signature or map search, and callers
+// must not write a definition.
+type Unsupported struct {
+	Family string
+}
+
+func (e *Unsupported) Error() string {
+	return e.Family + ": map location is not implemented"
+}
+
 // Generate runs the needle consumer and the opcode walk.
-// Callers write Result.File and Result.Maps.
+// An image that matches config/romsys.yaml returns *Unsupported and is not searched.
+// Callers write Result.File and Result.Maps only when the error is nil.
 func Generate(opt Options) (*Result, error) {
+	fam, err := config.RomFamily(opt.Image)
+	if err != nil {
+		return nil, err
+	}
+	if fam != "" {
+		return nil, &Unsupported{Family: fam}
+	}
 	defer needle.Bind(opt.Image)()
 	names, err := config.LoadNames(opt.NamesPath)
 	if err != nil {

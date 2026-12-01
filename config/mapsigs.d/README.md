@@ -3,9 +3,10 @@
 Flash signature rows. `common.yaml` always runs first. Other shards are
 selected by the image's layout block via `config/mapsig-shards.yaml` (see
 [docs/layout-blocks.md](../../docs/layout-blocks.md)). An unknown layout loads
-every shard. `config.SelectMapSigs` returns that list; generate stores it on
-`Result.MapShards`. Within the selected set, rows run in file order then top
-to bottom; the first row that stores a name wins.
+every shard. ME7.2, ME7.4.4, and ME7.8 are refused before this selection
+(`config/romsys.yaml`). `config.SelectMapSigs` returns that list; generate
+stores it on `Result.MapShards`. Within the selected set, rows run in file
+order then top to bottom; the first row that stores a name wins.
 
 Shard names match layout blocks (`24bcd.yaml`, `23g.yaml`, `22m.yaml`, …).
 `family.yaml` holds cross-layout finder rows (old mid-40-24bcd); the manifest

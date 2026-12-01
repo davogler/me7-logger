@@ -252,8 +252,8 @@ func liveTail(img, raw []byte, pairs int, nulls [][]byte, nullLen int, used map[
 }
 
 // ESKONFComment lists every table byte. A line is bits 7:6, 5:4, 3:2, 1:0.
-// A named handler is its token. A null/empty handler (skip, bitpair 11) is
-// XX. Any other unnamed handler is ??. Cells are space-padded so columns
+// A named handler is its token. An empty handler is XX. Any other unnamed
+// handler is ??. Cells are space-padded so columns
 // align. No named handler leaves the comment empty.
 func ESKONFComment(slots []ESKONFSlot, sig ESKONFSig) string {
 	type slot struct {

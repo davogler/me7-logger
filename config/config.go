@@ -24,7 +24,7 @@ import (
 	"go.nyet.org/me7-logger/needle"
 )
 
-//go:embed units.yaml needles.yaml measurements.yaml catalog aliases.yaml maps.yaml signatures.yaml mapsigs.d/*.yaml categories.json descriptions.yaml sets.yaml storage.yaml layouts.yaml layouts-priority.yaml mapsig-shards.yaml eskonf.yaml
+//go:embed units.yaml needles.yaml measurements.yaml catalog aliases.yaml maps.yaml signatures.yaml mapsigs.d/*.yaml categories.json descriptions.yaml sets.yaml storage.yaml layouts.yaml layouts-priority.yaml mapsig-shards.yaml eskonf.yaml romsys.yaml
 var embedded embed.FS
 
 const (

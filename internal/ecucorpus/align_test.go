@@ -1,6 +1,7 @@
 package ecucorpus_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,6 +126,10 @@ func located(t *testing.T, c *ecucorpus.Corpus, name string) (*model.Model, []st
 		t.Fatal(err)
 	}
 	res, err := generate.Generate(generate.Options{Image: img, ImageName: name + ".bin", Scale: "off"})
+	var gate *generate.Unsupported
+	if errors.As(err, &gate) {
+		return nil, nil, nil, false
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
