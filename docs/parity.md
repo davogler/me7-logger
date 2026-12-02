@@ -59,6 +59,7 @@ open and block are the names that did not hit. `absent` is listed for this layou
 - Description becomes the name table; comment becomes the locating needle. Low body confidence appends a short phrase after the needle. Missing axes add `missing x axis` / `missing y axis`. Expected but missing scales add `no scale` / `no x scale` / `no y scale` (codewords, config bytes, and error classes never get a scale note).
 - Detected packs apply agreed scales before those notes. A non-empty ESKONF comment replaces the stored one. Other handmade comments stay. DAMOS and A2L keep conversion, units, and layout. A units.yaml radix is still written, and precision with it, when that display differs.
 - Replacing a handmade file records it as `reference` (`except` from `config/sets.yaml`). `verified` and an existing `reference` carry over on detected regenerate.
+- The ME7Sum slot is `checksum` (`module`, `slot`, `index`) from the bin's family. ME71 is ME7.1 and uses ME7VAG. A family with no row leaves it unset.
 
 ### status
 

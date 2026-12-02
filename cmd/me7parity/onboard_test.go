@@ -236,7 +236,7 @@ func TestReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writePublished(path, merged, false, r); err != nil {
+	if err := writePublished(path, merged, false, r, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := readModel(path)
@@ -245,6 +245,31 @@ func TestReference(t *testing.T) {
 	}
 	if p := got.Provenance; p.Origin != "detected" || !p.Verified || p.Reference.Agree != r.Agree || prev.Provenance.Origin != "handmade" {
 		t.Fatalf("%+v", p)
+	}
+}
+
+func TestWritePublishedChecksum(t *testing.T) {
+	m := modelOf(pubObj("KFZW", 0x100, 1, ""))
+	path := filepath.Join(t.TempDir(), "d.json")
+	if err := writePublished(path, m, true, nil, []byte("42/1/ME7.5/3/")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readModel(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Checksum == nil || got.Checksum.Slot != "ME7VAG" || got.Checksum.Index != 0 {
+		t.Fatalf("%+v", got.Checksum)
+	}
+	if err := writePublished(path, got, true, nil, []byte("44/1/M9.99/05/")); err != nil {
+		t.Fatal(err)
+	}
+	got, err = readModel(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Checksum != nil {
+		t.Fatalf("cleared %+v", got.Checksum)
 	}
 }
 

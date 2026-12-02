@@ -21,13 +21,29 @@ import (
 // Other is the category of a map that is not in the category table.
 const Other = "Other"
 
+// csumModule is the ME7Sum TunerPro plug-in. xdfkit does not know it.
+const csumModule = "{a3c91e07-5b46-4d18-9f2a-6e8d4c0b71f5}"
+
+// csumSlots is the ME7Sum plug-in order. A family's index is its position.
+// ../ME7Sum/plugin/slots.c is the same list.
+var csumSlots = []string{"ME7VAG", "ME72", "ME74", "ME78", "M38M59"}
+
+// csumFamily is the config.Family index into csumSlots. ME71 is ME7.1.
+// A name absent here leaves the model checksum unset.
+var csumFamily = map[string]int{
+	"ME7.1": 0, "ME71": 0, "ME7.1.1": 0, "ME7.5": 0,
+	"ME7.2": 1, "ME7.4.4": 2, "ME7.8": 3,
+	"M3.82": 4, "M5.92": 4,
+}
+
 // Model returns the named maps of image as a model, with no categories.
 // Addresses are file offsets. A cell or axis takes the DAMOS conversion for
 // its name and width when the defs agree (config.Conversion); otherwise the
 // value stays factor 1. title
 // is the image file name. A constant at a table's axis address is that
 // axis's points and becomes a curve of those points, so the writer links
-// the axis to it. conflicts lists the constants left alone: the axes at
+// the axis to it. A family ME7Sum corrects gets that plug-in's slot.
+// conflicts lists the constants left alone: the axes at
 // their address disagree on count or storage, the points read from image
 // don't strictly increase, or the curve would run into the next object.
 func Model(maps []record.Map, image []byte, title string) (m *model.Model, conflicts []string) {
@@ -55,7 +71,21 @@ func Model(maps []record.Map, image []byte, title string) (m *model.Model, confl
 	conflicts = append(conflicts, fitRecord(m, image, pat, fromCall)...)
 	signAxes(m, image)
 	noteESKONF(m, image)
+	m.Checksum = Checksum(image)
 	return m, conflicts
+}
+
+// Checksum is the ME7Sum slot for image. A family with no row returns nil.
+func Checksum(image []byte) *model.Checksum {
+	fam, err := config.Family(image)
+	if err != nil || fam == "" {
+		return nil
+	}
+	i, ok := csumFamily[fam]
+	if !ok {
+		return nil
+	}
+	return &model.Checksum{Module: csumModule, Slot: csumSlots[i], Index: i}
 }
 
 // noteESKONF writes the 2-bit slot legend onto ESKONF. The dispatcher

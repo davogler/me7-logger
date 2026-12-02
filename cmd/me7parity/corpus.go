@@ -17,6 +17,7 @@ import (
 
 	"go.nyet.org/me7-logger/config"
 	"go.nyet.org/me7-logger/info/parity"
+	"go.nyet.org/me7-logger/info/xdf"
 	"go.nyet.org/me7-logger/internal/cli"
 	"go.nyet.org/me7-logger/internal/ecucorpus"
 	"go.nyet.org/me7-logger/internal/locate"
@@ -362,17 +363,17 @@ func cmdCorpus(args []string) error {
 			if !item.displayOnly {
 				finishScales(item.merged, item.conf, expect)
 			}
-			if err := writePublished(dst, item.merged, item.keepOrigin, item.ref); err != nil {
+			_, img, err := corpusImage(c, item.name)
+			if err != nil {
+				return err
+			}
+			if err := writePublished(dst, item.merged, item.keepOrigin, item.ref, img); err != nil {
 				return err
 			}
 		case item.def != "":
 			return fmt.Errorf("%s: eligible without a merged model", item.name)
 		default:
-			imgPath, err := c.Path(item.name)
-			if err != nil {
-				return err
-			}
-			img, err := os.ReadFile(imgPath)
+			imgPath, img, err := corpusImage(c, item.name)
 			if err != nil {
 				return err
 			}
@@ -392,7 +393,7 @@ func cmdCorpus(args []string) error {
 				return fmt.Errorf("%s: no located maps", item.name)
 			}
 			finishScales(m, item.conf, expect)
-			if err := writePublished(dst, m, false, nil); err != nil {
+			if err := writePublished(dst, m, false, nil, img); err != nil {
 				return err
 			}
 		}
@@ -1672,12 +1673,22 @@ func noteCanonDisplay(item *pubItem, prev *model.Model, delta *string) {
 	}
 }
 
-func writePublished(path string, m *model.Model, keepOrigin bool, ref *model.Reference) error {
+func corpusImage(c *ecucorpus.Corpus, name string) (string, []byte, error) {
+	p, err := c.Path(name)
+	if err != nil {
+		return "", nil, err
+	}
+	b, err := os.ReadFile(p)
+	return p, b, err
+}
+
+func writePublished(path string, m *model.Model, keepOrigin bool, ref *model.Reference, img []byte) error {
 	if m == nil || len(m.Objects) == 0 {
 		return fmt.Errorf("%s: no located maps", path)
 	}
 	config.ApplyDisplay(m)
 	stripDefaultLimits(m)
+	m.Checksum = xdf.Checksum(img)
 	if !keepOrigin {
 		p := model.Provenance{Format: "image"}
 		if m.Provenance != nil {
