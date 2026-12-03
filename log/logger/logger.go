@@ -36,7 +36,10 @@ type Options struct {
 	One       bool
 	Clock     int
 	Scale     string
-	NoEcho bool // see kwp.Session.NoEcho
+	NoEcho    bool // see kwp.Session.NoEcho
+	// Session overrides File.Session when nonzero (--session). Zero keeps the
+	// .ecu value from generate (also zero means stock 0x81).
+	Session byte
 	// UserDir is an optional directory of overlay YAML. Empty means no overlay.
 	UserDir string
 }
@@ -83,7 +86,7 @@ func Run(ctx context.Context, opt Options, dial func() (kwp.Port, error), w io.W
 		return err
 	}
 	defer port.Close()
-	sess := &kwp.Session{Port: port, Src: kwp.Tester, NoEcho: opt.NoEcho}
+	sess := &kwp.Session{Port: port, Src: kwp.Tester, NoEcho: opt.NoEcho, Kind: sessionKind(res.File.Session, opt.Session)}
 	var comp byte
 	if fast {
 		target := addr
@@ -288,6 +291,14 @@ func plan(items []record.Item, cfg logcfg.File) ([]block, []csvlog.Col, error) {
 		})
 	}
 	return blocks, cols, nil
+}
+
+// sessionKind prefers the CLI override when set; otherwise the .ecu value.
+func sessionKind(fileSession, optSession byte) byte {
+	if optSession != 0 {
+		return optSession
+	}
+	return fileSession
 }
 
 // sample reads every block into scratch and fills dst. It does not allocate.

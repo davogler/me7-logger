@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 
 	"github.com/spf13/pflag"
 
@@ -79,7 +80,12 @@ func cmdLog(args []string) error {
 	clock := fs.Int("clock", 0, "CPU clock `<MHz>`: 20, 24, 32, or 40; 0 uses config/units.yaml")
 	user := fs.StringP("user", "u", config.Path("ME7_USER", "user"), "`<dir>` of user needles, measurements, and conversions")
 	noEcho := fs.Bool("no-echo", false, "adapter does not echo transmitted bytes back; skip echo handling")
+	session := fs.String("session", "", "diagnostic `<session>` override (e.g. 0x86); empty uses .ecu Session, else stock 0x81")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	sessionKind, err := parseSession(*session)
+	if err != nil {
 		return err
 	}
 	if fs.NArg() != 2 {
@@ -122,7 +128,7 @@ func cmdLog(args []string) error {
 		CorePath: *core, NamesPath: *names, MeasPath: *meas,
 		MapPath: *mapPath, AliasPath: *alias,
 		Cfg: cfg, MyECU: myECU, SPS: *sps, Baud: *baud, One: *one,
-		Clock: *clock, Scale: *scale, UserDir: userDir, NoEcho: *noEcho,
+		Clock: *clock, Scale: *scale, UserDir: userDir, NoEcho: *noEcho, Session: sessionKind,
 	}, func() (kwp.Port, error) {
 		return kwp.Open(name)
 	}, w)
@@ -130,4 +136,16 @@ func cmdLog(args []string) error {
 
 func resolveUser(fs *pflag.FlagSet, dir string) (string, error) {
 	return config.ResolveUserDir(dir, os.Getenv("ME7_USER") != "" || fs.Changed("user"))
+}
+
+// parseSession parses --session. Empty means use .ecu / stock (reported as 0).
+func parseSession(v string) (byte, error) {
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseUint(v, 0, 8)
+	if err != nil {
+		return 0, fmt.Errorf("--session: %w", err)
+	}
+	return byte(n), nil
 }
