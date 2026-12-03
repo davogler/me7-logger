@@ -76,6 +76,8 @@ Baud, request size, and `SamplesPerSecond`: [README.md](README.md) / [QUICKSTART
 
 K-line framing and init in `log/kwp` were checked against a ME7Logger 1.20 capture on a corpus `24BCD` (ME7.1 1.8T) box with `Connect=SLOW-0x11`: headerless `[len, SID, …, checksum]` with extended `00 len` when the payload is empty or longer than 63 bytes; drain the 5-baud address echo before the `0x55` sync; wait ISO 9141-2 W5 before the first request after slow init. Headerless TX is confirmed for that layout/slow-init shape, not yet for every layout block or for fast init. TX echo verify (and `--no-echo` for adapters that do not loop) is host/cable handling for any half-duplex K-line session — not Connect or `.ecu`.
 
+Diagnostic `Session` is an ECU property: `me7info` locates the StartDiagnosticSession `0x81`/`0x85`/`0x86` dispatcher (`diag_session_86` in `config/needles.yaml`) and writes `Session=0x86` into `.ecu` when present (ME7Logger uses that for `$23` on `24BCD`). Layouts without the needle (for example some `07K` forms) leave Session unset / stock `0x81`. `me7logger --session` overrides the file. Connect multi-hit `slow_init_table` rows (layout `25E`) are tried until `connect.Choose` succeeds; Ghidra labeled C under `../ghidra-projects/ME7/headless/` is authoritative for Connect/Session, not ME7Info oracle `.ecu` comments.
+
 ## Parity
 
 Images are in the private [ecu-corpus](https://github.com/nyetlabs/ecu-corpus) submodule (`make corpus`); oracles are in `testdata/parity`, whose files document themselves. `XDFKIT_CORPUS` points elsewhere; `XDFKIT_REQUIRE_CORPUS=1` fails on a missing corpus.

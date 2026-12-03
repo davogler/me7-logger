@@ -63,6 +63,21 @@ func TestSampleNoAlloc(t *testing.T) {
 	}
 }
 
+func TestSessionKind(t *testing.T) {
+	for _, tc := range []struct {
+		file, opt, want byte
+	}{
+		{0, 0, 0},
+		{0x86, 0, 0x86},
+		{0x86, 0x81, 0x81},
+		{0, 0x86, 0x86},
+	} {
+		if got := sessionKind(tc.file, tc.opt); got != tc.want {
+			t.Errorf("sessionKind(%#x,%#x)=%#x want %#x", tc.file, tc.opt, got, tc.want)
+		}
+	}
+}
+
 func TestLogDoesNotDialWithoutConnect(t *testing.T) {
 	dir := t.TempDir()
 	yml := filepath.Join(dir, "core.yaml")

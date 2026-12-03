@@ -121,10 +121,14 @@ func Generate(opt Options) (*Result, error) {
 	var cases []opcode.Case
 	for _, n := range ns {
 		labels := n.Labels(opt.Image)
-		if n.Name == names.Connect.SlowNeedle && len(labels) == 1 {
-			if entries := connect.ParseTable(opt.Image, labels[0]); entries != nil {
-				if c, ok := connect.Choose(entries, policy); ok {
-					res.File.Connect = c
+		if n.Name == names.Connect.SlowNeedle {
+			// Multi-hit tables (e.g. layout 25E) still Choose from any valid row.
+			for _, off := range labels {
+				if entries := connect.ParseTable(opt.Image, off); entries != nil {
+					if c, ok := connect.Choose(entries, policy); ok {
+						res.File.Connect = c
+						break
+					}
 				}
 			}
 		}
@@ -135,6 +139,10 @@ func Generate(opt Options) (*Result, error) {
 					res.File.Fast = b
 				}
 			}
+		}
+		if n.Name == names.Connect.SessionNeedle && len(labels) > 0 && names.Connect.Session != 0 {
+			// Development-session arm present: ME7Logger uses 0x86 for $23 RAM read.
+			res.File.Session = names.Connect.Session
 		}
 		for _, label := range labels {
 			if opcode.IsSubSelector(opt.Image, label) {

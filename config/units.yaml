@@ -27,6 +27,10 @@ map_name: catalog.yaml
 connect:
   slow_init_needle: slow_init_table
   fast_init_needle: fast_init_physical
+  # StartDiagnosticSession CMPB #0x81/#0x85/#0x86. Hit means development session
+  # exists; me7info writes session for $23 RAM logging (ME7Logger uses 0x86).
+  session_needle: diag_session_86
+  session: "0x86"
   kwp_key1: "0xEF"
   kwp_key2: "0x8F"
   prefer_address: "0x11"

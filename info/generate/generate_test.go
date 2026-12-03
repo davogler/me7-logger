@@ -65,6 +65,29 @@ func TestConnectNeedles(t *testing.T) {
 	if res.File.Connect != "SLOW-0x11" || res.File.Fast != 0x10 {
 		t.Fatalf("connect %q fast %X", res.File.Connect, res.File.Fast)
 	}
+	if res.File.Session != 0x86 {
+		t.Fatalf("session %02X", res.File.Session)
+	}
+}
+
+func TestConnectMultiHitChooses(t *testing.T) {
+	// Two slow_init hits: first is KW1281 (Choose fails), second is SLOW-0x11.
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.yaml")
+	body := "functions:\n  - name: slow_init_table\n    unique: false\n    needle_hex: \"11 55 EF 8F\"\n"
+	if err := os.WriteFile(core, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	img := make([]byte, 0x60)
+	copy(img[0:], []byte{0x11, 0x55, 0xEF, 0x8F, 0x70, 0x01}) // KW1281 row
+	copy(img[0x30:], []byte{0x11, 0x55, 0xEF, 0x8F, 0x70, 0x00, 0xEE, 0x01, 0x3C, 0x00, 0x2C, 0x01})
+	res, err := Generate(Options{Image: img, ImageName: "t.bin", CorePath: core, Scale: "off"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.File.Connect != "SLOW-0x11" {
+		t.Fatalf("connect %q", res.File.Connect)
+	}
 }
 
 func TestResultSelectorNeedle(t *testing.T) {

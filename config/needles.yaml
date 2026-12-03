@@ -36,7 +36,10 @@ data:
   # First row of the 5-baud address table. Byte 0 is 0x01 or 0x11 (bit 4 masked).
   # Byte 6 is that address complemented, 0xFE or 0xEE. Byte 31 is the next row's
   # sync 0x55, so a single copy of the row does not match. The label is the row.
+  # unique false: layout 25E (and similar) embed more than one row-start; generate
+  # tries each label until connect.Choose succeeds.
   - name: slow_init_table
+    unique: false
     needle_hex: "01 55 EF 8F 70 00 EE 01 3C 00 2C 01 XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX XX 55"
     mask_hex: "EF FF FF FF FF FF EF FF FF FF FF FF 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 FF"
 
@@ -46,6 +49,11 @@ data:
   - name: fast_init_physical
     needle_hex: "E6 F5 06 02 F6 F4 XX E2 F6 F5 XX E2 E7 F8 10 00 F7 F8 XX E2"
     back_up: -14
+
+  # StartDiagnosticSession: CMPB #0x81, #0x85, #0x86 in the ME7.1 dispatcher.
+  # Present on most corpus ME7.1 images; absent on 07K and some ME7.5 forms.
+  - name: diag_session_86
+    needle_hex: "47 FA 81 00 2D 07 47 FA 85 00 2D 09 47 FA 86 00 2D 0B"
 
   # Selector 0, and the dispatcher table in front of it. The anchor is 38 bytes
   # before the prefix. The bytes between them are SHR R5,#4 / CMP R5,#max /
