@@ -227,7 +227,7 @@ func TestShippedNeedles(t *testing.T) {
 		t.Fatalf("%+v", ns[0])
 	}
 	slow, ok := needle.ByName(ns, "slow_init_table")
-	if !ok || slow.BackUp != 0 || !slow.Unique || slow.Function || slow.Mask[0] != 0xEF || slow.Mask[6] != 0xEF {
+	if !ok || slow.BackUp != 0 || slow.Unique || slow.Function || slow.Mask[0] != 0xEF || slow.Mask[6] != 0xEF {
 		t.Fatalf("%+v", slow)
 	}
 	fast, ok := needle.ByName(ns, "fast_init_physical")

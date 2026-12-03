@@ -121,10 +121,14 @@ func Generate(opt Options) (*Result, error) {
 	var cases []opcode.Case
 	for _, n := range ns {
 		labels := n.Labels(opt.Image)
-		if n.Name == names.Connect.SlowNeedle && len(labels) == 1 {
-			if entries := connect.ParseTable(opt.Image, labels[0]); entries != nil {
-				if c, ok := connect.Choose(entries, policy); ok {
-					res.File.Connect = c
+		if n.Name == names.Connect.SlowNeedle {
+			// Multi-hit tables (e.g. layout 25E) still Choose from any valid row.
+			for _, off := range labels {
+				if entries := connect.ParseTable(opt.Image, off); entries != nil {
+					if c, ok := connect.Choose(entries, policy); ok {
+						res.File.Connect = c
+						break
+					}
 				}
 			}
 		}
