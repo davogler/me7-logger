@@ -12,8 +12,8 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"go.nyet.org/me7-logger/config"
-	"go.nyet.org/me7-logger/internal/ecucorpus"
 	"go.nyet.org/me7-logger/info/opcode"
+	"go.nyet.org/me7-logger/internal/ecucorpus"
 	"go.nyet.org/me7-logger/record"
 )
 

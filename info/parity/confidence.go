@@ -196,10 +196,6 @@ func axisFail(img []byte, a *record.Axis) string {
 	return "axis"
 }
 
-func ordered(img []byte, a *record.Axis) bool {
-	return axisFail(img, a) == ""
-}
-
 func monotonic(v []int) bool {
 	up, down := true, true
 	for i := 1; i < len(v); i++ {

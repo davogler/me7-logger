@@ -23,8 +23,9 @@
 SHELL := /bin/bash
 
 VERSION ?= $(patsubst v%,%,$(shell git describe --tags --match 'v[0-9]*' --dirty --always 2>/dev/null))
+STATICCHECK := honnef.co/go/tools/cmd/staticcheck@latest
 
-.PHONY: all test build version package install uninstall bump corpus-bump xdfkit-bump check-pinned parity corpus clean help
+.PHONY: all lint test build version package install uninstall bump corpus-bump xdfkit-bump check-pinned parity corpus clean help
 
 # Archive name uses macos; the Go port is darwin.
 PLATFORMS := darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64
@@ -43,7 +44,12 @@ PROGRAMS := me7info me7logger
 
 all: build test
 
-test: check-pinned
+lint:
+	@out=$$(gofmt -l .); if [[ -n $$out ]]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	go vet ./...
+	go run $(STATICCHECK) ./...
+
+test: lint check-pinned
 	go test ./...
 
 build:

@@ -15,9 +15,9 @@ import (
 	"go.nyet.org/xdfkit/model"
 	"gopkg.in/yaml.v3"
 
+	"go.nyet.org/me7-logger/info/parity"
 	"go.nyet.org/me7-logger/internal/cli"
 	"go.nyet.org/me7-logger/internal/ecucorpus"
-	"go.nyet.org/me7-logger/info/parity"
 )
 
 const stageHelp = `
