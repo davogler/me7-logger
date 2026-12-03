@@ -34,7 +34,7 @@ flowchart LR
   par -->|definition errors| src
 ```
 
-Stage new originals under `testdata/parity/incoming/` (gitignored except its README). `me7parity onboard` scores them and prints the score. `--submit` adds an image when every ME7Info row is 100%. `me7parity corpus` lists every parity image and what `--submit` would store. Report columns and corpus status marks are in `docs/parity.md`. The corpus is `../ecu-corpus` when that checkout exists, otherwise the `ecu-corpus/` submodule (`CORPUS=` overrides). It does not commit. `make -C publish` writes `build/publish/stage/IMAGE-DATE.zip` from the corpus JSON and `categories.json`, including `IMAGE-tuner.xdf`; `make -C publish upload` rsyncs that directory (`publish/README.md`). Corpus edits, `categories.json` included, are committed and pushed in `../ecu-corpus`, then pulled with `make corpus`; `ecu-corpus/` is a read-only shallow submodule (xdfkit `docs/corpus.md`). ME7Info's `.ecu` output for each image is the only hard 100% oracle.
+Stage new originals under `testdata/parity/incoming/` (gitignored except its README). `me7parity onboard` scores them and prints the score. `--submit` adds an image when every ME7Info row is 100%. `me7parity corpus` lists every parity image and what `--submit` would store. Report columns and corpus status marks are in `docs/parity.md`. The corpus is a full [ecu-corpus](https://github.com/nyetlabs/ecu-corpus) clone when configured, otherwise the `./ecu-corpus` submodule (`CORPUS=` overrides). It does not commit. `make -C publish` writes `build/publish/stage/IMAGE-DATE.zip` from the corpus JSON and `categories.json`, including `IMAGE-tuner.xdf`; `make -C publish upload` rsyncs that directory (`publish/README.md`). Corpus edits, `categories.json` included, are committed and pushed in ecu-corpus, then pulled with `make corpus`; `ecu-corpus/` is a read-only shallow submodule (xdfkit `docs/corpus.md`). ME7Info's `.ecu` output for each image is the only hard 100% oracle.
 
 ## Design
 
@@ -48,7 +48,7 @@ Out of scope: `.kp`, OLS, DAMOS, WinOLS, ecuxplot, `mapdump`. Do not copy NefMot
 
 ## xdfkit
 
-`go.mod` pins xdfkit; there is no committed `replace`. `make go.work` writes the gitignored `go.work` (`use . ../xdfkit`) when that file is missing, so builds and tests use the sibling checkout. Delete the file to build the pin. Before pushing a change that needs new xdfkit code, push xdfkit, then `make xdfkit-bump` (pins its `master` as a pseudo-version) and `make check-pinned` (builds and vets; `make test` runs it), and fold `go.mod` and `go.sum` into the commit. Bump again after xdfkit history is rewritten. Releases should pin a tagged xdfkit; `make package` warns on a pseudo-version.
+`go.mod` pins xdfkit; there is no committed `replace`. `make go.work` writes a gitignored `go.work` that uses an optional local xdfkit checkout when that file is missing, so builds and tests can track unreleased xdfkit. Delete the file to build the pin. Before pushing a change that needs new xdfkit code, push xdfkit, then `make xdfkit-bump` (pins its `master` as a pseudo-version) and `make check-pinned` (builds and vets; `make test` runs it), and fold `go.mod` and `go.sum` into the commit. Bump again after xdfkit history is rewritten. Releases should pin a tagged xdfkit; `make package` warns on a pseudo-version.
 
 ## Config
 
@@ -76,13 +76,13 @@ Baud, request size, and `SamplesPerSecond`: [README.md](README.md) / [QUICKSTART
 
 K-line framing and init in `log/kwp` were checked against a ME7Logger 1.20 capture on a corpus `24BCD` (ME7.1 1.8T) box with `Connect=SLOW-0x11`: headerless `[len, SID, …, checksum]` with extended `00 len` when the payload is empty or longer than 63 bytes; drain the 5-baud address echo before the `0x55` sync; wait ISO 9141-2 W5 before the first request after slow init. Headerless TX is confirmed for that layout/slow-init shape, not yet for every layout block or for fast init. TX echo verify (and `--no-echo` for adapters that do not loop) is host/cable handling for any half-duplex K-line session — not Connect or `.ecu`.
 
-Diagnostic `Session` is an ECU property: `me7info` locates the StartDiagnosticSession `0x81`/`0x85`/`0x86` dispatcher (`diag_session_86` in `config/needles.yaml`) and writes `Session=0x86` into `.ecu` when present (ME7Logger uses that for `$23` on `24BCD`). Layouts without the needle (for example some `07K` forms) leave Session unset / stock `0x81`. `me7logger --session` overrides the file. Connect multi-hit `slow_init_table` rows (layout `25E`) are tried until `connect.Choose` succeeds; Ghidra labeled C under `../ghidra-projects/ME7/headless/` is authoritative for Connect/Session, not ME7Info oracle `.ecu` comments. A future higher-rate path that negotiates 56000 baud still needs its own parameterized `$10 $86` with a baud byte; that is separate from the stock Session used for `$23`.
+Diagnostic `Session` is an ECU property: `me7info` locates the StartDiagnosticSession `0x81`/`0x85`/`0x86` dispatcher (`diag_session_86` in `config/needles.yaml`) and writes `Session=0x86` into `.ecu` when present (ME7Logger uses that for `$23` on `24BCD`). Layouts without the needle (for example some `07K` forms) leave Session unset / stock `0x81`. `me7logger --session` overrides the file. Connect multi-hit `slow_init_table` rows (layout `25E`) are tried until `connect.Choose` succeeds; Ghidra labeled decompilation is authoritative for Connect/Session, not ME7Info oracle `.ecu` comments ([docs/ghidra/](docs/ghidra/)). A future higher-rate path that negotiates 56000 baud still needs its own parameterized `$10 $86` with a baud byte; that is separate from the stock Session used for `$23`.
 
 ## Parity
 
 Images are in the private [ecu-corpus](https://github.com/nyetlabs/ecu-corpus) submodule (`make corpus`); oracles are in `testdata/parity`, whose files document themselves. `testdata/` is internal parity use only and is deprecated for users; they must run `me7info` on their own ORI bin (see [QUICKSTART.md](QUICKSTART.md)). `XDFKIT_CORPUS` points elsewhere; `XDFKIT_REQUIRE_CORPUS=1` fails on a missing corpus.
 
-`me7parity --data testdata/parity` prints the report from shipped config only. `make test` fails only when an image is below 100% against its legacy `ecu/me7info/<image>.ecu`; every other score is coverage.
+`me7parity --data testdata/parity` prints the report from shipped config only. `make test` fails only when an image is below 100% against its legacy `testdata/parity/ecu/me7info/<image>.ecu`; every other score is coverage.
 
 Each image's definition is its corpus model JSON. Fix definitions in the corpus, not here. `provenance.origin` `damos`/`a2l` is the reference, and a different address is a miss. `handmade` or unset is an oracle only: disagreements still hit and are listed under `handmade xdf disagrees`. `detected` is read and left out of both sections. Hits, tiers, and confidence are in `docs/parity.md`.
 
@@ -90,12 +90,14 @@ Each image's definition is its corpus model JSON. Fix definitions in the corpus,
 
 | Document | Covers |
 | --- | --- |
+| [AGENTS.md](AGENTS.md) | Coding agents; commit and style guide (LoC, short subjects) |
 | [docs/parity.md](docs/parity.md) | `me7parity` report, corpus, and onboard marks |
 | [docs/tuner-stages.md](docs/tuner-stages.md) | Tuner tier meanings (D–S) |
 | [docs/layout-blocks.md](docs/layout-blocks.md) | Code-layout blocks and finder priority |
+| [docs/ghidra/](docs/ghidra/) | Ghidra-backed analysis workflow and settled findings |
 | [publish/README.md](publish/README.md) | Definition zip stage and upload |
 | [QUICKSTART.md](QUICKSTART.md) | Commands, `session.cfg`, user overrides |
 
 ## Version
 
-`git describe` is the version. Commit subjects use the `cliff.toml` prefixes.
+`git describe` is the version. Commit subjects use the `cliff.toml` prefixes; see [AGENTS.md](AGENTS.md).

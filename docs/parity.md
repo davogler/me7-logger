@@ -1,8 +1,8 @@
 # me7parity
 
-`me7parity` reads `testdata/parity` and is not in the me7info release. `NAME` is a prefix of the stem. `8D0907551H-0003` is that image. `8D0` matches every stem that starts with it. A `.bin` suffix is ignored. Corpus path and publish flow: [DEVELOPER.md](../DEVELOPER.md). Tuner tiers: [tuner-stages.md](tuner-stages.md). Layout blocks: [layout-blocks.md](layout-blocks.md).
+`me7parity` reads `testdata/parity` and is not in the me7info release. `NAME` is a prefix of the stem. `8D0907551H-0003` is that image. `8D0` matches every stem that starts with it. A `.bin` suffix is ignored. Corpus path and publish flow: [DEVELOPER.md](../DEVELOPER.md). Tuner tiers: [tuner-stages.md](tuner-stages.md). Layout blocks: [layout-blocks.md](layout-blocks.md). Connect/Session authority: [ghidra/](ghidra/).
 
-Do not ship or recommend `testdata/` contents to end users. The tree (oracle `.ecu` files included) is internal parity tooling only and is deprecated for logging or as sample definitions. Users run `me7info generate` on their own ORI bin.
+Do not ship or recommend `testdata/` contents to end users. The tree (oracle `.ecu` files included) is internal parity tooling only and is deprecated for logging or as sample definitions. Measurement rows are the hard oracle; Connect comments are not. Users run `me7info generate` on their own ORI bin.
 
 ## Report
 
@@ -100,7 +100,7 @@ open and block are the names that did not hit. `absent` is listed for this layou
 
 `me7parity onboard` lists corpus images not yet in `images.yaml`. It runs ME7Info when no `.ecu` is present. Columns are name, family, score, and add. Score is the legacy file when that file is a full export, and how many benchmark names sit at one address when it is short or missing. `add` is `yes` when `--submit` would write the image. A score, a missing `.ecu`, a missing layout id, a shared layout, or a missing block does not leave the name out. An unreadable bin stays off the list. The oracle and the `layouts.yaml` id are written when the file is a full score and the id is new. Each new id is commented with that image's part number. A golden that already had an `.ecu` and drops under 100% restores the files. A new row with no file, or a short file, does not.
 
-Flash path: `<corpus>/images/<part>/NAME.bin` (`<part>` is the part number, with a trailing letter index removed); stem must be a row of `<corpus>/corpus.tsv`. Filesystem paths are rejected. `--corpus` is `XDFKIT_CORPUS`, else `./ecu-corpus`. `ME7INFO_EXE` defaults to `../ME7L/bin/ME7Info.exe`; `WINE` defaults to `wine`. An existing `.ecu` is left in place.
+Flash path: `<corpus>/images/<part>/NAME.bin` (`<part>` is the part number, with a trailing letter index removed); stem must be a row of `<corpus>/corpus.tsv`. Filesystem paths are rejected. `--corpus` is `XDFKIT_CORPUS`, else `./ecu-corpus`. Set `ME7INFO_EXE` to your [ME7Info.exe](https://github.com/nyetwurk/ME7L); `WINE` defaults to `wine`. An existing `.ecu` is left in place.
 
 Columns: name, family, score, add. Family is the romsys name (`ME7.2`, `ME7.4.4`, `ME7.8`) or the Bosch ident family (`ME7.1`, `ME7.5`). `-` when neither is present.
 

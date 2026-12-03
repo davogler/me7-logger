@@ -16,7 +16,7 @@ Half-duplex adapters echo TX onto RX; that echo is verified by default. Use `--n
 
 `me7info generate` writes `Session` under `[Communication]` when the flash image has a development-session arm (common on ME7.1 `24BCD` / similar layouts). `me7logger` uses that for StartDiagnosticSession so `$23` RAM reads work; stock shapes omit the line and stay on `0x81`. `--session` overrides the `.ecu` value (unlike `--no-echo`, this is ECU protocol).
 
-`image.xdf` is the tuner XDF: the maps listed in `config/categories.json` (`testdata/parity/names/tuner.yaml`) plus the maps at their axis addresses, in tuner categories. It names the ME7Sum slot for the image family. `--full-xdf` also writes every located map, with the rest under `Other`.
+`image.xdf` is the tuner XDF: the maps listed in `config/categories.json` plus the maps at their axis addresses, in tuner categories. It names the ME7Sum slot for the image family. `--full-xdf` also writes every located map, with the rest under `Other`. (Parity scoring tiers for those names live under `testdata/parity` for developers only; do not use that tree as a sample pack.)
 
 `--5120 auto` reads located PUMN, PUMX, and PUE and doubles mbar factors when only the doubled conversion sits in the 400–1200 mbar band. `--5120 on` doubles them. `--5120 off` leaves them.
 

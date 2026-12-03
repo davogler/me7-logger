@@ -61,7 +61,7 @@ flowchart TD
 - Measurements are found by masked byte patterns ("needles") and a few decoded instructions, not by disassembling the whole image.
 - Each Bosch map name and the bytes that locate it are a row in `config/mapsigs.d/` (layout-scoped shards, first hit wins). A RAM address other rows splice is a row in `config/signatures.yaml`.
 - `image.xdf` holds the maps named in `config/categories.json`, filed under its categories, plus the maps at their axis addresses. `--full-xdf` writes every located map, with the rest under `Other`.
-- `--labels labels.tsv` writes the `addr`, `name`, `size`, `comment` TSV that `ME7ImportLabelsScript` in [ghidra-me7-analyzer](../ghidra-me7-analyzer) reads: needle function entries (0x800000 plus the file offset), the `.ecu` RAM items, and each named map body and axis. A needle with several entries is `NAME_ADDR`.
+- `--labels labels.tsv` writes the `addr`, `name`, `size`, `comment` TSV for ME7 Ghidra label import: needle function entries (0x800000 plus the file offset), the `.ecu` RAM items, and each named map body and axis. A needle with several entries is `NAME_ADDR`. See [docs/ghidra/](docs/ghidra/).
 - `me7info probe image.bin` reports what was found without writing files. With `--maps`, it also prints how many maps each XDF would hold, and any axis constant it couldn't turn into an axis-point curve.
 - `--5120 auto` reads located PUMN, PUMX, and PUE. The stock conversion is the mbar scale for that cell. When the doubled value is inside 400–1200 mbar and the stock value is outside it, every mbar factor is doubled. `on` doubles them. `off` leaves them.
 
@@ -113,7 +113,7 @@ make help            # all targets
 
 ## Development
 
-[DEVELOPER.md](DEVELOPER.md) covers the design, the config files, the parity scoring against legacy ME7Info output, and the private image corpus the tests use.
+[AGENTS.md](AGENTS.md) is for coding agents and is the commit / style guide for developers. [DEVELOPER.md](DEVELOPER.md) covers the design, the config files, the parity scoring against legacy ME7Info output, and the private image corpus the tests use.
 
 Related projects:
 
