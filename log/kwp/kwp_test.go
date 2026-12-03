@@ -2,8 +2,11 @@ package kwp
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
+
+	"go.nyet.org/me7-logger/internal/kwptest"
 )
 
 func TestEncodeKnownFrames(t *testing.T) {
@@ -70,6 +73,7 @@ func TestSlowAddressBits(t *testing.T) {
 }
 
 type bitPort struct {
+	kwptest.Nop
 	bits []bool
 }
 
@@ -78,28 +82,24 @@ func (p *bitPort) Break(time.Duration) error {
 	p.bits = append(p.bits, false)
 	return nil
 }
-func (p *bitPort) SetBaud(int) error                  { return nil }
-func (p *bitPort) SetDTR(bool) error                  { return nil }
-func (p *bitPort) SetRTS(bool) error                  { return nil }
-func (p *bitPort) SetReadTimeout(time.Duration) error { return nil }
-func (p *bitPort) Write([]byte) (int, error)          { return 0, nil }
-func (p *bitPort) Read([]byte) (int, error)           { return 0, ErrTimeout }
-func (p *bitPort) Close() error                       { return nil }
 
-func TestReadMemoryNoAlloc(t *testing.T) {
-	respPay := []byte{sidReadMemPos, 0x34, 0x12}
-	frame := make([]byte, 16)
-	n, err := Encode(frame, Tester, 0x11, respPay)
+func replyFrame(t *testing.T, pay []byte) []byte {
+	t.Helper()
+	var frame [16]byte
+	n, err := Encode(frame[:], Tester, 0x11, pay)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &memPort{fn: n}
-	copy(p.frame[:], frame[:n])
+	return append([]byte(nil), frame[:n]...)
+}
+
+func TestReadMemoryNoAlloc(t *testing.T) {
+	p := &kwptest.Mem{Reply: replyFrame(t, []byte{sidReadMemPos, 0x34, 0x12}), Timeout: ErrTimeout}
 	s := &Session{Port: p, Tgt: 0x11, Src: Tester, Sleep: func(time.Duration) {}}
 	dst := make([]byte, 2)
 	var got uint16
 	allocs := testing.AllocsPerRun(50, func() {
-		p.off = 0
+		p.Reset()
 		if err := s.ReadMemory(0x380100, 2, dst); err != nil {
 			t.Fatalf("read: %v", err)
 		}
@@ -113,29 +113,37 @@ func TestReadMemoryNoAlloc(t *testing.T) {
 	}
 }
 
-type memPort struct {
-	frame [32]byte
-	fn    int
-	off   int
+func TestEchoMismatch(t *testing.T) {
+	p := &kwptest.Mem{
+		Reply:       replyFrame(t, []byte{sidReadMemPos, 0x34, 0x12}),
+		Timeout:     ErrTimeout,
+		CorruptEcho: true,
+	}
+	s := &Session{Port: p, Tgt: 0x11, Src: Tester, Sleep: func(time.Duration) {}}
+	err := s.ReadMemory(0x380100, 2, make([]byte, 2))
+	if err == nil || !strings.Contains(err.Error(), "echo mismatch") {
+		t.Fatalf("want echo mismatch, got %v", err)
+	}
 }
 
-func (p *memPort) SetBaud(int) error                  { return nil }
-func (p *memPort) Break(time.Duration) error          { return nil }
-func (p *memPort) SetDTR(bool) error                  { return nil }
-func (p *memPort) SetRTS(bool) error                  { return nil }
-func (p *memPort) SetReadTimeout(time.Duration) error { return nil }
-func (p *memPort) Write(b []byte) (int, error) {
-	p.off = 0
-	return len(b), nil
-}
-func (p *memPort) Close() error { return nil }
-func (p *memPort) Read(b []byte) (int, error) {
-	if p.off >= p.fn {
-		return 0, ErrTimeout
+func TestSlowInitDrainsStaleNoiseAndEcho(t *testing.T) {
+	p := &kwptest.Script{Timeout: ErrTimeout, Reads: [][]byte{
+		{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // address bit-bang leftovers
+		nil,    // drain quiet
+		{0x55}, // sync
+		{0xEF}, // KB1
+		{0x8F}, // KB2
+		{0x70}, // echo of ^KB2
+		{0xEE}, // complement
+	}}
+	s := &Session{Port: p, Sleep: func(time.Duration) {}}
+	kb1, kb2, comp, err := s.SlowInit(0x11)
+	if err != nil {
+		t.Fatal(err)
 	}
-	n := copy(b, p.frame[p.off:p.fn])
-	p.off += n
-	return n, nil
+	if kb1 != 0xEF || kb2 != 0x8F || comp != 0xEE {
+		t.Fatalf("got kb1=%02X kb2=%02X comp=%02X", kb1, kb2, comp)
+	}
 }
 
 func TestDefineLocalFrame(t *testing.T) {

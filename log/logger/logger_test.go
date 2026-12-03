@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"go.nyet.org/me7-logger/internal/kwptest"
 	"go.nyet.org/me7-logger/log/csvlog"
 	"go.nyet.org/me7-logger/log/kwp"
 	"go.nyet.org/me7-logger/log/logcfg"
@@ -35,14 +36,12 @@ func TestPlanMergesNeighbors(t *testing.T) {
 }
 
 func TestSampleNoAlloc(t *testing.T) {
-	resp := []byte{0x63, 0x2C, 0x01}
 	frame := make([]byte, 16)
-	n, err := kwp.Encode(frame, kwp.Tester, 0x11, resp)
+	n, err := kwp.Encode(frame, kwp.Tester, 0x11, []byte{0x63, 0x2C, 0x01})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &memPort{fn: n}
-	copy(p.frame[:], frame[:n])
+	p := &kwptest.Mem{Reply: append([]byte(nil), frame[:n]...), Timeout: kwp.ErrTimeout}
 	s := &kwp.Session{Port: p, Tgt: 0x11, Src: kwp.Tester, Sleep: func(time.Duration) {}}
 	blocks := []block{{
 		addr: 0x100, size: 2,
@@ -51,7 +50,7 @@ func TestSampleNoAlloc(t *testing.T) {
 	dst := []float64{0}
 	scratch := make([]byte, 8)
 	allocs := testing.AllocsPerRun(40, func() {
-		p.off = 0
+		p.Reset()
 		if err := sample(s, blocks, dst, scratch); err != nil {
 			t.Fatalf("sample: %v", err)
 		}
@@ -146,28 +145,6 @@ func TestCSVShape(t *testing.T) {
 	if !strings.Contains(text, "sec.ms") || !strings.Contains(text, "EngineSpeed") {
 		t.Fatal(text)
 	}
-}
-
-type memPort struct {
-	frame [32]byte
-	fn    int
-	off   int
-}
-
-func (p *memPort) SetBaud(int) error                  { return nil }
-func (p *memPort) Break(time.Duration) error          { return nil }
-func (p *memPort) SetDTR(bool) error                  { return nil }
-func (p *memPort) SetRTS(bool) error                  { return nil }
-func (p *memPort) SetReadTimeout(time.Duration) error { return nil }
-func (p *memPort) Write([]byte) (int, error)          { p.off = 0; return 1, nil }
-func (p *memPort) Close() error                       { return nil }
-func (p *memPort) Read(b []byte) (int, error) {
-	if p.off >= p.fn {
-		return 0, kwp.ErrTimeout
-	}
-	n := copy(b, p.frame[p.off:p.fn])
-	p.off += n
-	return n, nil
 }
 
 type ioDiscard struct{}

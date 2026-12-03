@@ -4,6 +4,7 @@
 package kwp
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -33,6 +34,7 @@ const (
 	p4      = 5 * time.Millisecond
 	w1      = 450 * time.Millisecond
 	w4      = 25 * time.Millisecond
+	w5      = 300 * time.Millisecond
 	bitTime = 200 * time.Millisecond
 
 	initBaud = 10400
@@ -120,6 +122,7 @@ func (s *Session) SlowInit(addr byte) (byte, byte, byte, error) {
 	if err := s.Port.SetBaud(initBaud); err != nil {
 		return 0, 0, 0, err
 	}
+	s.drainAddressEcho()
 	sync, err := s.readByte(w1)
 	if err != nil {
 		return 0, 0, 0, err
@@ -137,7 +140,7 @@ func (s *Session) SlowInit(addr byte) (byte, byte, byte, error) {
 	}
 	s.sleep(w4)
 	inv := ^kb2
-	if _, err := s.Port.Write([]byte{inv}); err != nil {
+	if err := s.writeWithEcho([]byte{inv}); err != nil {
 		return 0, 0, 0, err
 	}
 	comp, err := s.readByte(100 * time.Millisecond)
@@ -169,7 +172,7 @@ func (s *Session) StartSlow(addr byte) (comp byte, err error) {
 	if err != nil {
 		return 0, err
 	}
-	s.sleep(p3)
+	s.sleep(w5)
 	if err := s.startComm(); err != nil {
 		return comp, err
 	}
@@ -178,8 +181,8 @@ func (s *Session) StartSlow(addr byte) (comp byte, err error) {
 }
 
 func (s *Session) startComm() error {
-	n := putPayload(s.tx[:], sidStartComm)
-	pay, err := s.exchange(n)
+	s.tx[0] = sidStartComm
+	pay, err := s.exchange(1)
 	if err != nil {
 		return err
 	}
@@ -256,11 +259,6 @@ func ReadLocal(dst []byte, lid byte) int {
 	return 2
 }
 
-func putPayload(dst []byte, b byte) int {
-	dst[0] = b
-	return 1
-}
-
 // exchange sends payload bytes already in s.tx[:n] and returns the response
 // payload as a subslice of s.rx. The subslice is valid until the next exchange.
 func (s *Session) exchange(n int) ([]byte, error) {
@@ -270,7 +268,7 @@ func (s *Session) exchange(n int) ([]byte, error) {
 	}
 	// Encode wrote the frame into s.rx. Move it to s.tx without allocating.
 	copy(s.tx[:fn], s.rx[:fn])
-	if err := s.writeSpaced(s.tx[:fn]); err != nil {
+	if err := s.writeWithEcho(s.tx[:fn]); err != nil {
 		return nil, err
 	}
 	rn, err := s.readFrame(p2)
@@ -287,6 +285,41 @@ func (s *Session) exchange(n int) ([]byte, error) {
 	return pay, nil
 }
 
+func (s *Session) writeWithEcho(frame []byte) error {
+	if err := s.writeSpaced(frame); err != nil {
+		return err
+	}
+	return s.verifyEcho(frame)
+}
+
+// verifyEcho reads the half-duplex echo of frame into s.rx (free here) and
+// checks it matches.
+func (s *Session) verifyEcho(sent []byte) error {
+	n := len(sent)
+	deadline := s.now().Add(p2)
+	got := 0
+	for got < n {
+		left := deadline.Sub(s.now())
+		if err := s.Port.SetReadTimeout(left); err != nil {
+			return err
+		}
+		rn, err := s.Port.Read(s.rx[got:n])
+		got += rn
+		if rn == 0 {
+			if err != nil && !errors.Is(err, ErrTimeout) {
+				return err
+			}
+			if !s.now().Before(deadline) {
+				return fmt.Errorf("%w waiting for echo of %d byte(s), got %d; if the adapter does not echo, disable echo handling (--no-echo)", ErrTimeout, n, got)
+			}
+		}
+	}
+	if !bytes.Equal(s.rx[:n], sent) {
+		return fmt.Errorf("kwp: echo mismatch, sent % X, read back % X; if the adapter does not echo, disable echo handling (--no-echo)", sent, s.rx[:n])
+	}
+	return nil
+}
+
 func (s *Session) writeSpaced(frame []byte) error {
 	if len(frame) == 0 {
 		return nil
@@ -301,6 +334,21 @@ func (s *Session) writeSpaced(frame []byte) error {
 		}
 	}
 	return nil
+}
+
+// drainAddressEcho discards bytes already in the read buffer (5-baud address echo).
+func (s *Session) drainAddressEcho() {
+	var b [64]byte
+	const quiet = 5 * time.Millisecond
+	for {
+		if err := s.Port.SetReadTimeout(quiet); err != nil {
+			return
+		}
+		n, err := s.Port.Read(b[:])
+		if n == 0 || err != nil {
+			return
+		}
+	}
 }
 
 func (s *Session) readByte(window time.Duration) (byte, error) {
