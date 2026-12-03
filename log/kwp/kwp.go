@@ -1,6 +1,7 @@
 // Package kwp is a clean-room ISO 14230 / KWP2000 client for stock services.
-// It reads RAM. It does not implement security access, programming download,
-// or a development-session RAM handler.
+// It reads RAM. It does not implement security access or programming
+// download, and does not request a development session on its own; a caller
+// can opt into one via Session.Kind when stock 0x81 rejects ReadMemoryByAddress.
 package kwp
 
 import (
@@ -17,8 +18,9 @@ const (
 
 	sidStartComm    = 0x81
 	sidStartSession = 0x10
-	// SessionDefault is the stock diagnostic session. Programming (0x85) and
-	// development (0x86) are not requested.
+	// SessionDefault is the stock diagnostic session, used unless Session.Kind
+	// overrides it. Programming (0x85) and development (0x86) are not
+	// requested by default.
 	SessionDefault = 0x81
 	sidReadMemory  = 0x23
 	sidReadMemPos  = 0x63
@@ -62,6 +64,10 @@ type Session struct {
 	Port Port
 	Tgt  byte
 	Src  byte
+	// Kind overrides SessionDefault for StartSession and StartSlow when
+	// nonzero. Some ECUs reject ReadMemoryByAddress under stock 0x81 and only
+	// allow it under development 0x86; set Kind from .ecu Session or --session.
+	Kind byte
 	// NoEcho skips TX echo verify (adapters that do not loop bytes back).
 	NoEcho bool
 	tx     [280]byte
@@ -70,6 +76,13 @@ type Session struct {
 	Sleep func(time.Duration)
 	// Now replaces time.Now for the read deadline.
 	Now func() time.Time
+}
+
+func (s *Session) sessionKind() byte {
+	if s.Kind != 0 {
+		return s.Kind
+	}
+	return SessionDefault
 }
 
 func (s *Session) sleep(d time.Duration) {
@@ -179,7 +192,7 @@ func (s *Session) StartSlow(addr byte) (comp byte, err error) {
 		return comp, err
 	}
 	s.sleep(p3)
-	return comp, s.startSession(SessionDefault)
+	return comp, s.startSession(s.sessionKind())
 }
 
 func (s *Session) startComm() error {
@@ -194,10 +207,9 @@ func (s *Session) startComm() error {
 	return nil
 }
 
-// StartSession requests the stock diagnostic session. Programming and
-// development sessions are not used.
+// StartSession requests SessionDefault, or Session.Kind when set.
 func (s *Session) StartSession() error {
-	return s.startSession(SessionDefault)
+	return s.startSession(s.sessionKind())
 }
 
 // Pace waits the minimum gap between a response and the next request.

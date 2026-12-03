@@ -157,6 +157,44 @@ func TestDefineLocalFrame(t *testing.T) {
 	}
 }
 
+type recPort struct {
+	kwptest.Mem
+	wrote []byte
+}
+
+func (p *recPort) Write(b []byte) (int, error) {
+	p.wrote = append(p.wrote, b...)
+	return p.Mem.Write(b)
+}
+
+func TestStartSessionKind(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		kind byte
+		want byte
+	}{
+		{"default", 0, SessionDefault},
+		{"explicit stock", 0x81, 0x81},
+		{"development", 0x86, 0x86},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &recPort{Mem: kwptest.Mem{
+				Reply:   replyFrame(t, []byte{sidStartSession + 0x40, tc.want}),
+				Timeout: ErrTimeout,
+			}}
+			s := &Session{Port: p, Tgt: 0x11, Src: Tester, Kind: tc.kind, Sleep: func(time.Duration) {}}
+			if err := s.StartSession(); err != nil {
+				t.Fatal(err)
+			}
+			var want [16]byte
+			wn, _ := Encode(want[:], 0x11, Tester, []byte{sidStartSession, tc.want})
+			if !bytes.Equal(p.wrote, want[:wn]) {
+				t.Fatalf("wrote % X, want % X", p.wrote, want[:wn])
+			}
+		})
+	}
+}
+
 func TestReadMemoryNoEchoAdapter(t *testing.T) {
 	reply := replyFrame(t, []byte{sidReadMemPos, 0x34, 0x12})
 	dst := make([]byte, 2)
