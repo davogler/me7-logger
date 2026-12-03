@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"go.nyet.org/me7-logger/log/csvlog"
 	"go.nyet.org/me7-logger/ecu"
 	"go.nyet.org/me7-logger/info/generate"
+	"go.nyet.org/me7-logger/log/csvlog"
 	"go.nyet.org/me7-logger/log/kwp"
 	"go.nyet.org/me7-logger/log/logcfg"
 	"go.nyet.org/me7-logger/record"
@@ -64,13 +64,6 @@ func Run(ctx context.Context, opt Options, dial func() (kwp.Port, error), w io.W
 	if res.File.Connect == "" {
 		return fmt.Errorf("ecu has no Connect value; set Connect in the .ecu or add the slow-init needle from config/units.yaml")
 	}
-	if strings.HasPrefix(res.File.Connect, "SLOW-0x00") {
-		return fmt.Errorf("SLOW-0x00 is the engine-stopped KW1281 detour and is not implemented")
-	}
-	fast, addr, err := parseConnect(res.File.Connect)
-	if err != nil {
-		return err
-	}
 	if opt.Baud != 0 && opt.Baud != 10400 {
 		return fmt.Errorf("logging baud %d is not implemented; the init baud is 10400", opt.Baud)
 	}
@@ -87,26 +80,9 @@ func Run(ctx context.Context, opt Options, dial func() (kwp.Port, error), w io.W
 	}
 	defer port.Close()
 	sess := &kwp.Session{Port: port, Src: kwp.Tester, NoEcho: opt.NoEcho, Kind: sessionKind(res.File.Session, opt.Session)}
-	var comp byte
-	if fast {
-		target := addr
-		if res.File.Fast != 0 {
-			target = res.File.Fast
-		}
-		if err := sess.FastInit(target); err != nil {
-			return err
-		}
-		sess.Pace()
-		if err := sess.StartSession(); err != nil {
-			return err
-		}
-	} else {
-		comp, err = sess.StartSlow(addr)
-		if err != nil {
-			return err
-		}
+	if err := connectSession(sess, res.File); err != nil {
+		return err
 	}
-	_ = comp
 	sps := opt.SPS
 	if sps == 0 {
 		sps = opt.Cfg.SamplesPerSecond
@@ -163,6 +139,44 @@ func identNote(f *ecu.File) string {
 	fmt.Fprintf(&b, "SWVersion   = %s\n", f.ID.SWVersion)
 	fmt.Fprintf(&b, "EngineId    = %s\n", strings.TrimRight(f.ID.EngineID, " "))
 	return b.String()
+}
+
+// connectSession opens KWP using Connect, with SLOW-0x00 / DoubleSlowCapable fallback.
+func connectSession(sess *kwp.Session, f *ecu.File) error {
+	delay := kwp.DoubleDelay(f.DoubleDelay)
+	rpm0 := "engine RPM must be zero"
+	if strings.HasPrefix(f.Connect, "SLOW-0x00") {
+		err := sess.StartDoubleSlow(delay)
+		if err == nil {
+			return nil
+		}
+		if _, err2 := sess.StartSlow(0x11); err2 == nil {
+			return nil
+		}
+		return fmt.Errorf("double slowinit failed (%s for SLOW-0x00): %w", rpm0, err)
+	}
+	fast, addr, err := parseConnect(f.Connect)
+	if err != nil {
+		return err
+	}
+	if fast {
+		target := addr
+		if f.Fast != 0 {
+			target = f.Fast
+		}
+		if err := sess.FastInit(target); err != nil {
+			return err
+		}
+		sess.Pace()
+		return sess.StartSession()
+	}
+	if _, err = sess.StartSlow(addr); err == nil || !f.DoubleSlow {
+		return err
+	}
+	if err2 := sess.StartDoubleSlow(delay); err2 == nil {
+		return nil
+	}
+	return fmt.Errorf("connect failed; double slowinit also failed (%s): %w", rpm0, err)
 }
 
 func parseConnect(s string) (fast bool, addr byte, err error) {

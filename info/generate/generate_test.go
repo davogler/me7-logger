@@ -70,6 +70,30 @@ func TestConnectNeedles(t *testing.T) {
 	}
 }
 
+func TestDoubleSlowCapableNoAutoConnect(t *testing.T) {
+	dir := t.TempDir()
+	core := filepath.Join(dir, "core.yaml")
+	body := "functions:\n  - name: slow_init_table\n    needle_hex: \"11 55 EF 8F\"\n"
+	if err := os.WriteFile(core, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	img := make([]byte, 60)
+	// prefer KWP @ 0x11, then KW1281 @ 0x01
+	copy(img[0:], []byte{0x11, 0x55, 0xEF, 0x8F, 0x70, 0x00, 0xEE})
+	copy(img[30:], []byte{0x01, 0x55, 0x01, 0x8A, 0x00, 0x01, 0xFE})
+	res, err := Generate(Options{Image: img, ImageName: "t.bin", CorePath: core, Scale: "off"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.File.Connect != "SLOW-0x11" || !res.File.DoubleSlow {
+		t.Fatalf("connect %q doubleSlow %v", res.File.Connect, res.File.DoubleSlow)
+	}
+	raw := string(res.File.Bytes())
+	if !strings.Contains(raw, "DoubleSlowCapable") || strings.Contains(raw, "Connect      = SLOW-0x00") {
+		t.Fatal(raw)
+	}
+}
+
 func TestConnectMultiHitChooses(t *testing.T) {
 	// Two slow_init hits: first is KW1281 (Choose fails), second is SLOW-0x11.
 	dir := t.TempDir()

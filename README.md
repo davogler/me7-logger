@@ -36,6 +36,8 @@ flowchart LR
 3. List the variables to log in `session.cfg`, pointing at `ecus/image.ecu`.
 4. `me7logger log -p PORT -o log.csv image.bin session.cfg` logs until Ctrl-C.
 
+If connect fails with the generated `.ecu` (no sync / keywords), see [QUICKSTART.md](QUICKSTART.md) Connect / double slowinit (`SLOW-0x00`); the engine must be stopped for that first connect.
+
 Do not copy or log against files under `testdata/`. They are internal parity fixtures only and are deprecated for users. Always generate from an original (ORI) bin of your own ECU.
 
 Commands, the `session.cfg` format and user overrides: [QUICKSTART.md](QUICKSTART.md).

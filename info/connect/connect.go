@@ -55,11 +55,14 @@ func kwp(e Entry, p Policy) bool {
 	return e.Key1 == p.Key1 && e.Key2 == p.Key2 && !e.KW1281
 }
 
-// Choose returns SLOW-<prefer> when that address is the KWP2000 row, otherwise
-// SLOW-<fallback>. Address 0 is never chosen.
-func Choose(entries []Entry, p Policy) (string, bool) {
-	var prefer, fallback bool
+// Assess returns Choose's Connect line and whether the table supports
+// ME7Logger SLOW-0x00 (KW1281@0x01 keys 01 8A + KWP at Prefer). Never emits 0x00.
+func Assess(entries []Entry, p Policy) (connect string, ok, doubleSlow bool) {
+	var prefer, fallback, kw bool
 	for _, e := range entries {
+		if e.Address == 0x01 && e.KW1281 && e.Key1 == 0x01 && e.Key2 == 0x8A {
+			kw = true
+		}
 		if !kwp(e, p) || e.Address == 0 {
 			continue
 		}
@@ -70,14 +73,27 @@ func Choose(entries []Entry, p Policy) (string, bool) {
 			fallback = true
 		}
 	}
+	doubleSlow = kw && prefer
 	switch {
 	case prefer:
-		return "SLOW-0x" + hex(p.Prefer), true
+		return "SLOW-0x" + hex(p.Prefer), true, doubleSlow
 	case fallback:
-		return "SLOW-0x" + hex(p.Fallback), true
+		return "SLOW-0x" + hex(p.Fallback), true, doubleSlow
 	default:
-		return "", false
+		return "", false, doubleSlow
 	}
+}
+
+// Choose is Assess without the capability flag.
+func Choose(entries []Entry, p Policy) (string, bool) {
+	c, ok, _ := Assess(entries, p)
+	return c, ok
+}
+
+// DoubleSlowCapable is the capability bit from Assess.
+func DoubleSlowCapable(entries []Entry, p Policy) bool {
+	_, _, d := Assess(entries, p)
+	return d
 }
 
 // FastTarget accepts b when it is one of the configured physical targets.

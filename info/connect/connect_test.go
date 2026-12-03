@@ -29,6 +29,12 @@ func TestChooseGroups(t *testing.T) {
 	if _, ok := FastTarget(0x33, p.Fast); ok {
 		t.Fatal("0x33 is not a physical target")
 	}
+	if !DoubleSlowCapable(a, p) {
+		t.Fatal("group A should be double-slow capable")
+	}
+	if DoubleSlowCapable(e, p) {
+		t.Fatal("group E (KWP at 0x01, no KW1281) is not double-slow capable")
+	}
 }
 
 func TestParseTable(t *testing.T) {

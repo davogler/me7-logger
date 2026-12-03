@@ -72,20 +72,41 @@ func (p *Quiet) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// Script returns one canned chunk per Read; a nil chunk is a timeout.
+// Script returns one canned chunk per Read.
+// A nil chunk is a one-shot timeout (idx advances). An empty non-nil chunk
+// ([]byte{}) is sticky idle until Write, so readByte retries do not consume
+// later replies (use after a KW1281 ident block before the tester's ACK).
 // Timeout must be the caller's sentinel (kwp.ErrTimeout).
 type Script struct {
 	Nop
 	Reads   [][]byte
 	Timeout error
 	idx     int
+	idle    bool
+}
+
+func (p *Script) Write(b []byte) (int, error) {
+	if p.idle {
+		p.idle = false
+		if p.idx < len(p.Reads) && p.Reads[p.idx] != nil && len(p.Reads[p.idx]) == 0 {
+			p.idx++
+		}
+	}
+	return len(b), nil
 }
 
 func (p *Script) Read(b []byte) (int, error) {
+	if p.idle {
+		return 0, p.Timeout
+	}
 	if p.idx >= len(p.Reads) {
 		return 0, p.Timeout
 	}
 	chunk := p.Reads[p.idx]
+	if chunk != nil && len(chunk) == 0 {
+		p.idle = true
+		return 0, p.Timeout
+	}
 	p.idx++
 	if chunk == nil {
 		return 0, p.Timeout

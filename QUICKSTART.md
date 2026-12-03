@@ -16,6 +16,22 @@ Half-duplex adapters echo TX onto RX; that echo is verified by default. Use `--n
 
 `me7info generate` writes `Session` under `[Communication]` when the flash image has a development-session arm (common on ME7.1 `24BCD` / similar layouts). `me7logger` uses that for StartDiagnosticSession so `$23` RAM reads work; stock shapes omit the line and stay on `0x81`. `--session` overrides the `.ecu` value (unlike `--no-echo`, this is ECU protocol).
 
+### Connect
+
+`me7info generate` picks a normal slow address (`SLOW-0x11` or `SLOW-0x01`) from the image. Most cars log with that while the engine is running. Leave it alone unless connect fails.
+
+When normal slow init fails (no sync / no keywords), often because the instrument cluster is on the K-line: stop the engine, set **double slowinit**, then start the engine only after logging has started.
+
+Force double slowinit with either:
+
+```bash
+me7info generate --connect SLOW-0x00 image.bin
+```
+
+or set `Connect=SLOW-0x00` under `[Communication]` in the `.ecu`. There is no `me7logger --connect`; change the file (or re-generate with `--connect`).
+
+RPM must be zero for the first connect when using `SLOW-0x00`. After the session is up, you may start the engine. Optional `DoubleDelay` in the `.ecu` is in 100 ms units (default 12 = 1.2 s) and only matters with `SLOW-0x00`. Images that support the handoff may show `DoubleSlowCapable = yes`; that is capability, not a reason to switch Connect by itself. `--session` still overrides Session only, not Connect.
+
 `image.xdf` is the tuner XDF: the maps listed in `config/categories.json` plus the maps at their axis addresses, in tuner categories. It names the ME7Sum slot for the image family. `--full-xdf` also writes every located map, with the rest under `Other`. (Parity scoring tiers for those names live under `testdata/parity` for developers only; do not use that tree as a sample pack.)
 
 `--5120 auto` reads located PUMN, PUMX, and PUE and doubles mbar factors when only the doubled conversion sits in the 400–1200 mbar band. `--5120 on` doubles them. `--5120 off` leaves them.

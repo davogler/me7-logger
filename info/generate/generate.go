@@ -125,7 +125,9 @@ func Generate(opt Options) (*Result, error) {
 			// Multi-hit tables (e.g. layout 25E) still Choose from any valid row.
 			for _, off := range labels {
 				if entries := connect.ParseTable(opt.Image, off); entries != nil {
-					if c, ok := connect.Choose(entries, policy); ok {
+					c, ok, dbl := connect.Assess(entries, policy)
+					res.File.DoubleSlow = res.File.DoubleSlow || dbl
+					if ok {
 						res.File.Connect = c
 						break
 					}

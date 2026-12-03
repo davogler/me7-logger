@@ -26,5 +26,6 @@ stock Session used for `$23`.
 row-start. Generate tries each label until `info/connect.Choose` succeeds
 instead of refusing when more than one hit exists.
 
-Direct `SLOW-0x11` / `SLOW-0x01` and configured fast init are in. `SLOW-0x00`
-(double slowinit) remains open.
+Direct `SLOW-0x11` / `SLOW-0x01`, fast init, and double slowinit (`SLOW-0x00` in
+`log/kwp`) are in. Generate may record `DoubleSlowCapable`; it never auto-sets
+`Connect=SLOW-0x00`. User how-to: [QUICKSTART.md](../../QUICKSTART.md).

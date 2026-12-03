@@ -14,16 +14,20 @@ import (
 
 // File is one .ecu characteristics file.
 type File struct {
-	Version   string
-	Connect   string
-	Fast      byte
-	Session   byte // diagnostic session for StartDiagnosticSession; 0 means stock 0x81
-	LogSpeed  int
-	ID        ident.ID
-	Items     []record.Item
-	ImageName string
-	ImageSize int
-	MapName   string
+	Version string
+	Connect string
+	Fast    byte
+	Session byte // diagnostic session for StartDiagnosticSession; 0 means stock 0x81
+	// DoubleSlow is firmware capability (KW1281@0x01 + KWP prefer). Not Connect=SLOW-0x00.
+	DoubleSlow bool
+	// DoubleDelay is 1-100 in units of 100 ms for SLOW-0x00; 0 means default 12 at runtime.
+	DoubleDelay int
+	LogSpeed    int
+	ID          ident.ID
+	Items       []record.Item
+	ImageName   string
+	ImageSize   int
+	MapName     string
 }
 
 // Parse reads an .ecu file. The on-disk encoding is Latin-1.
@@ -85,6 +89,12 @@ func applyKV(f *File, key, val, comment string) {
 		if v, err := parseHex(val); err == nil && v >= 0 && v <= 0xff {
 			f.Session = byte(v)
 		}
+	case "DoubleDelay":
+		if n, err := strconv.Atoi(val); err == nil && n >= 1 && n <= 100 {
+			f.DoubleDelay = n
+		}
+	case "DoubleSlowCapable":
+		f.DoubleSlow = val == "1" || strings.EqualFold(val, "yes")
 	case "LogSpeed":
 		if n, err := strconv.Atoi(val); err == nil {
 			f.LogSpeed = n
@@ -214,6 +224,12 @@ func (f *File) Bytes() []byte {
 	b.WriteString(hm)
 	if f.Session != 0 && f.Session != 0x81 {
 		fmt.Fprintf(&b, "Session      = 0x%02X\n", f.Session)
+	}
+	if f.DoubleSlow {
+		b.WriteString("DoubleSlowCapable = yes  ; use Connect=SLOW-0x00 if cluster blocks prefer\n")
+	}
+	if f.DoubleDelay >= 1 && f.DoubleDelay <= 100 {
+		fmt.Fprintf(&b, "DoubleDelay  = %-10d ; 100 ms units; SLOW-0x00 only (default 12)\n", f.DoubleDelay)
 	}
 	fmt.Fprintf(&b, "LogSpeed     = %-10d ; Possible values: 10400, 14400, 19200, 38400, 56000, 57600, 125000\n", speed)
 	b.WriteString("[Identification]\n")

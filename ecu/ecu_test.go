@@ -38,6 +38,14 @@ func TestRoundTrip(t *testing.T) {
 	if got.Connect != "SLOW-0x11" || got.Fast != 0x01 || got.Session != 0x86 {
 		t.Fatalf("connect %s fast %02X session %02X", got.Connect, got.Fast, got.Session)
 	}
+	f.DoubleSlow, f.DoubleDelay = true, 15
+	got, err = ParseBytes(f.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.DoubleSlow || got.DoubleDelay != 15 {
+		t.Fatalf("doubleSlow %v delay %d", got.DoubleSlow, got.DoubleDelay)
+	}
 	stock := &File{Connect: "SLOW-0x11", Session: 0x81}
 	if strings.Contains(string(stock.Bytes()), "Session") {
 		t.Fatal("stock 0x81 Session should be omitted")
