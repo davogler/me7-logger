@@ -78,6 +78,7 @@ func cmdLog(args []string) error {
 	scale := fs.String("5120", "auto", "mbar scaling `<mode>`: auto reads located PUMN, PUMX, and PUE; on doubles; off leaves factors")
 	clock := fs.Int("clock", 0, "CPU clock `<MHz>`: 20, 24, 32, or 40; 0 uses config/units.yaml")
 	user := fs.StringP("user", "u", config.Path("ME7_USER", "user"), "`<dir>` of user needles, measurements, and conversions")
+	noEcho := fs.Bool("no-echo", false, "adapter does not echo transmitted bytes back; skip echo handling")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -121,7 +122,7 @@ func cmdLog(args []string) error {
 		CorePath: *core, NamesPath: *names, MeasPath: *meas,
 		MapPath: *mapPath, AliasPath: *alias,
 		Cfg: cfg, MyECU: myECU, SPS: *sps, Baud: *baud, One: *one,
-		Clock: *clock, Scale: *scale, UserDir: userDir,
+		Clock: *clock, Scale: *scale, UserDir: userDir, NoEcho: *noEcho,
 	}, func() (kwp.Port, error) {
 		return kwp.Open(name)
 	}, w)

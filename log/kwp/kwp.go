@@ -4,6 +4,7 @@
 package kwp
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -33,6 +34,7 @@ const (
 	p4      = 5 * time.Millisecond
 	w1      = 450 * time.Millisecond
 	w4      = 25 * time.Millisecond
+	w5      = 300 * time.Millisecond
 	bitTime = 200 * time.Millisecond
 
 	initBaud = 10400
@@ -60,8 +62,10 @@ type Session struct {
 	Port Port
 	Tgt  byte
 	Src  byte
-	tx   [280]byte
-	rx   [280]byte
+	// NoEcho skips TX echo verify (adapters that do not loop bytes back).
+	NoEcho bool
+	tx     [280]byte
+	rx     [280]byte
 	// Sleep replaces time.Sleep. Tests pass a no-op.
 	Sleep func(time.Duration)
 	// Now replaces time.Now for the read deadline.
@@ -120,6 +124,7 @@ func (s *Session) SlowInit(addr byte) (byte, byte, byte, error) {
 	if err := s.Port.SetBaud(initBaud); err != nil {
 		return 0, 0, 0, err
 	}
+	s.drainAddressEcho()
 	sync, err := s.readByte(w1)
 	if err != nil {
 		return 0, 0, 0, err
@@ -137,7 +142,7 @@ func (s *Session) SlowInit(addr byte) (byte, byte, byte, error) {
 	}
 	s.sleep(w4)
 	inv := ^kb2
-	if _, err := s.Port.Write([]byte{inv}); err != nil {
+	if err := s.writeWithEcho([]byte{inv}); err != nil {
 		return 0, 0, 0, err
 	}
 	comp, err := s.readByte(100 * time.Millisecond)
@@ -169,7 +174,7 @@ func (s *Session) StartSlow(addr byte) (comp byte, err error) {
 	if err != nil {
 		return 0, err
 	}
-	s.sleep(p3)
+	s.sleep(w5)
 	if err := s.startComm(); err != nil {
 		return comp, err
 	}
@@ -178,8 +183,8 @@ func (s *Session) StartSlow(addr byte) (comp byte, err error) {
 }
 
 func (s *Session) startComm() error {
-	n := putPayload(s.tx[:], sidStartComm)
-	pay, err := s.exchange(n)
+	s.tx[0] = sidStartComm
+	pay, err := s.exchange(1)
 	if err != nil {
 		return err
 	}
@@ -256,11 +261,6 @@ func ReadLocal(dst []byte, lid byte) int {
 	return 2
 }
 
-func putPayload(dst []byte, b byte) int {
-	dst[0] = b
-	return 1
-}
-
 // exchange sends payload bytes already in s.tx[:n] and returns the response
 // payload as a subslice of s.rx. The subslice is valid until the next exchange.
 func (s *Session) exchange(n int) ([]byte, error) {
@@ -270,7 +270,7 @@ func (s *Session) exchange(n int) ([]byte, error) {
 	}
 	// Encode wrote the frame into s.rx. Move it to s.tx without allocating.
 	copy(s.tx[:fn], s.rx[:fn])
-	if err := s.writeSpaced(s.tx[:fn]); err != nil {
+	if err := s.writeWithEcho(s.tx[:fn]); err != nil {
 		return nil, err
 	}
 	rn, err := s.readFrame(p2)
@@ -287,6 +287,44 @@ func (s *Session) exchange(n int) ([]byte, error) {
 	return pay, nil
 }
 
+func (s *Session) writeWithEcho(frame []byte) error {
+	if err := s.writeSpaced(frame); err != nil {
+		return err
+	}
+	return s.verifyEcho(frame)
+}
+
+// verifyEcho reads the half-duplex echo of frame into s.rx (free here) and
+// checks it matches. No-op when NoEcho is set.
+func (s *Session) verifyEcho(sent []byte) error {
+	if s.NoEcho {
+		return nil
+	}
+	n := len(sent)
+	deadline := s.now().Add(p2)
+	got := 0
+	for got < n {
+		left := deadline.Sub(s.now())
+		if err := s.Port.SetReadTimeout(left); err != nil {
+			return err
+		}
+		rn, err := s.Port.Read(s.rx[got:n])
+		got += rn
+		if rn == 0 {
+			if err != nil && !errors.Is(err, ErrTimeout) {
+				return err
+			}
+			if !s.now().Before(deadline) {
+				return fmt.Errorf("%w waiting for echo of %d byte(s), got %d; if the adapter does not echo, disable echo handling (--no-echo)", ErrTimeout, n, got)
+			}
+		}
+	}
+	if !bytes.Equal(s.rx[:n], sent) {
+		return fmt.Errorf("kwp: echo mismatch, sent % X, read back % X; if the adapter does not echo, disable echo handling (--no-echo)", sent, s.rx[:n])
+	}
+	return nil
+}
+
 func (s *Session) writeSpaced(frame []byte) error {
 	if len(frame) == 0 {
 		return nil
@@ -301,6 +339,21 @@ func (s *Session) writeSpaced(frame []byte) error {
 		}
 	}
 	return nil
+}
+
+// drainAddressEcho discards bytes already in the read buffer (5-baud address echo).
+func (s *Session) drainAddressEcho() {
+	var b [64]byte
+	const quiet = 5 * time.Millisecond
+	for {
+		if err := s.Port.SetReadTimeout(quiet); err != nil {
+			return
+		}
+		n, err := s.Port.Read(b[:])
+		if n == 0 || err != nil {
+			return
+		}
+	}
 }
 
 func (s *Session) readByte(window time.Duration) (byte, error) {
@@ -354,51 +407,58 @@ func (s *Session) readFrame(window time.Duration) (int, error) {
 	}
 }
 
-func frameSize(b []byte) (int, bool) {
+// frameHeader returns payload offset and length for a KWP format byte.
+// ok is false until enough header bytes are present.
+func frameHeader(b []byte) (header, ln int, ok bool) {
 	if len(b) < 1 {
-		return 0, false
+		return 0, 0, false
 	}
-	ln := int(b[0] & 0x3F)
-	header := 3
+	base := 3
+	if b[0]&0xC0 == 0 {
+		base = 1
+	}
+	ln = int(b[0] & 0x3F)
+	header = base
 	if ln == 0 {
-		if len(b) < 4 {
-			return 0, false
+		if len(b) < base+1 {
+			return 0, 0, false
 		}
-		ln = int(b[3])
-		header = 4
+		ln = int(b[base])
+		header = base + 1
 	}
-	if (b[0] & 0xC0) == 0 {
-		header = 1
+	return header, ln, true
+}
+
+func frameSize(b []byte) (int, bool) {
+	header, ln, ok := frameHeader(b)
+	if !ok {
+		return 0, false
 	}
 	return header + ln + 1, true
 }
 
-// Encode writes a physical-address KWP frame into dst and returns its length.
+// Encode writes a headerless KWP frame (length, SID, data, checksum) into dst.
+// tgt and src are unused (API compatibility); ME7 exchanges observed so far
+// do not use ISO 14230 physical addressing.
 func Encode(dst []byte, tgt, src byte, payload []byte) (int, error) {
 	if len(payload) > 255 {
 		return 0, fmt.Errorf("kwp: payload %d", len(payload))
 	}
-	var n int
-	if len(payload) > 0 && len(payload) <= 63 {
-		if len(dst) < 4+len(payload) {
-			return 0, fmt.Errorf("kwp: dst short")
-		}
-		dst[0] = 0x80 | byte(len(payload))
-		dst[1] = tgt
-		dst[2] = src
-		copy(dst[3:], payload)
-		n = 3 + len(payload)
-	} else {
-		if len(dst) < 5+len(payload) {
-			return 0, fmt.Errorf("kwp: dst short")
-		}
-		dst[0] = 0x80
-		dst[1] = tgt
-		dst[2] = src
-		dst[3] = byte(len(payload))
-		copy(dst[4:], payload)
-		n = 4 + len(payload)
+	header := 1
+	if len(payload) == 0 || len(payload) > 63 {
+		header = 2
 	}
+	n := header + len(payload)
+	if len(dst) < n+1 {
+		return 0, fmt.Errorf("kwp: dst short")
+	}
+	if header == 1 {
+		dst[0] = byte(len(payload))
+	} else {
+		dst[0] = 0x00
+		dst[1] = byte(len(payload))
+	}
+	copy(dst[header:], payload)
 	dst[n] = checksum(dst[:n])
 	return n + 1, nil
 }
@@ -407,21 +467,16 @@ func Encode(dst []byte, tgt, src byte, payload []byte) (int, error) {
 // Payload aliases frame.
 func Decode(frame []byte) (tgt, src byte, payload []byte, err error) {
 	need, ok := frameSize(frame)
-	if !ok || len(frame) < need || need < 4 {
+	if !ok || len(frame) < need || need < 2 {
 		return 0, 0, nil, fmt.Errorf("kwp: short frame")
 	}
 	frame = frame[:need]
 	if checksum(frame[:need-1]) != frame[need-1] {
 		return 0, 0, nil, fmt.Errorf("kwp: bad checksum")
 	}
-	ln := int(frame[0] & 0x3F)
-	header := 3
-	if ln == 0 {
-		ln = int(frame[3])
-		header = 4
-	}
-	if (frame[0] & 0xC0) == 0 {
-		return 0, 0, frame[1 : need-1], nil
+	header, ln, _ := frameHeader(frame)
+	if frame[0]&0xC0 == 0 {
+		return 0, 0, frame[header : header+ln], nil
 	}
 	return frame[1], frame[2], frame[header : header+ln], nil
 }
