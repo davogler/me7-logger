@@ -10,6 +10,8 @@ me7info place ref.json ref.bin dst.bin   # model on stdout, counts on stderr
 me7logger log -p /dev/tty.usbserial -o log.csv image.bin session.cfg
 ```
 
+Do not use anything under `testdata/` as a flash image, `.ecu`, or logging definition. That tree is internal, for parity tests only, and is deprecated for any other use. Run `me7info generate` on an original (ORI) bin of your own ECU and log with the `.ecu` it writes.
+
 Half-duplex adapters echo TX onto RX; that echo is verified by default. Use `--no-echo` for adapters that do not loop (for example separate K and L). This is cable/host handling, not an ECU or `.ecu` setting.
 
 `me7info generate` writes `Session` under `[Communication]` when the flash image has a development-session arm (common on ME7.1 `24BCD` / similar layouts). `me7logger` uses that for StartDiagnosticSession so `$23` RAM reads work; stock shapes omit the line and stay on `0x81`. `--session` overrides the `.ecu` value (unlike `--no-echo`, this is ECU protocol).

@@ -2,6 +2,8 @@
 
 `me7parity` reads `testdata/parity` and is not in the me7info release. `NAME` is a prefix of the stem. `8D0907551H-0003` is that image. `8D0` matches every stem that starts with it. A `.bin` suffix is ignored. Corpus path and publish flow: [DEVELOPER.md](../DEVELOPER.md). Tuner tiers: [tuner-stages.md](tuner-stages.md). Layout blocks: [layout-blocks.md](layout-blocks.md).
 
+Do not ship or recommend `testdata/` contents to end users. The tree (oracle `.ecu` files included) is internal parity tooling only and is deprecated for logging or as sample definitions. Users run `me7info generate` on their own ORI bin.
+
 ## Report
 
 Each score is hits/total and a percent. No arguments: every image. `me7parity report NAME` limits the report, lists misses under open and block, and lists xdfkit lint findings (rule, id, message). A finding is not applied.

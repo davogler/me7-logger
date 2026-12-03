@@ -36,6 +36,8 @@ flowchart LR
 3. List the variables to log in `session.cfg`, pointing at `ecus/image.ecu`.
 4. `me7logger log -p PORT -o log.csv image.bin session.cfg` logs until Ctrl-C.
 
+Do not copy or log against files under `testdata/`. They are internal parity fixtures only and are deprecated for users. Always generate from an original (ORI) bin of your own ECU.
+
 Commands, the `session.cfg` format and user overrides: [QUICKSTART.md](QUICKSTART.md).
 
 ## What `me7info generate` does
@@ -125,6 +127,8 @@ Related projects:
 ## Warning
 
 Under heavy development, and history is rewritten often. Expect to `git reset --hard origin/master`. Nothing is a public contract yet: config formats, flags and output can change without notice.
+
+`testdata/` (including `testdata/parity/ecu/me7info/*.ecu`) is not a sample pack. It is for internal parity testing only and is deprecated for any other use. Run `me7info` on your own ORI bin.
 
 ## License
 
