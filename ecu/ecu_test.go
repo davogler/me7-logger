@@ -12,6 +12,7 @@ func TestRoundTrip(t *testing.T) {
 	f := &File{
 		Connect:   "SLOW-0x11",
 		Fast:      0x01,
+		Session:   0x86,
 		ImageName: "m.bin",
 		ImageSize: 16,
 		ID: ident.ID{
@@ -26,12 +27,20 @@ func TestRoundTrip(t *testing.T) {
 			Size: 2, A: 0.0390625, Guessed: true,
 		}},
 	}
+	raw := string(f.Bytes())
+	if !strings.Contains(raw, "Session      = 0x86") {
+		t.Fatalf("missing Session line: %s", raw)
+	}
 	got, err := ParseBytes(f.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Connect != "SLOW-0x11" || got.Fast != 0x01 {
-		t.Fatalf("connect %s fast %02X", got.Connect, got.Fast)
+	if got.Connect != "SLOW-0x11" || got.Fast != 0x01 || got.Session != 0x86 {
+		t.Fatalf("connect %s fast %02X session %02X", got.Connect, got.Fast, got.Session)
+	}
+	stock := &File{Connect: "SLOW-0x11", Session: 0x81}
+	if strings.Contains(string(stock.Bytes()), "Session") {
+		t.Fatal("stock 0x81 Session should be omitted")
 	}
 	if got.ID.HWNumber != "0261207143" || !strings.Contains(got.ID.PartNumber, "8D0907551M") {
 		t.Fatalf("id %+v", got.ID)

@@ -17,6 +17,7 @@ type File struct {
 	Version   string
 	Connect   string
 	Fast      byte
+	Session   byte // diagnostic session for StartDiagnosticSession; 0 means stock 0x81
 	LogSpeed  int
 	ID        ident.ID
 	Items     []record.Item
@@ -79,6 +80,10 @@ func applyKV(f *File, key, val, comment string) {
 			if b, ok := fastFrom(comment); ok {
 				f.Fast = b
 			}
+		}
+	case "Session":
+		if v, err := parseHex(val); err == nil && v >= 0 && v <= 0xff {
+			f.Session = byte(v)
 		}
 	case "LogSpeed":
 		if n, err := strconv.Atoi(val); err == nil {
@@ -207,6 +212,9 @@ func (f *File) Bytes() []byte {
 	conn, hm := connectLines(f.Connect, f.Fast)
 	b.WriteString(conn)
 	b.WriteString(hm)
+	if f.Session != 0 && f.Session != 0x81 {
+		fmt.Fprintf(&b, "Session      = 0x%02X\n", f.Session)
+	}
 	fmt.Fprintf(&b, "LogSpeed     = %-10d ; Possible values: 10400, 14400, 19200, 38400, 56000, 57600, 125000\n", speed)
 	b.WriteString("[Identification]\n")
 	writeID(&b, "HWNumber", f.ID.HWNumber)

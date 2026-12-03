@@ -65,6 +65,9 @@ func TestConnectNeedles(t *testing.T) {
 	if res.File.Connect != "SLOW-0x11" || res.File.Fast != 0x10 {
 		t.Fatalf("connect %q fast %X", res.File.Connect, res.File.Fast)
 	}
+	if res.File.Session != 0x86 {
+		t.Fatalf("session %02X", res.File.Session)
+	}
 }
 
 func TestConnectMultiHitChooses(t *testing.T) {
