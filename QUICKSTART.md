@@ -10,6 +10,8 @@ me7info place ref.json ref.bin dst.bin   # model on stdout, counts on stderr
 me7logger log -p /dev/tty.usbserial -o log.csv image.bin session.cfg
 ```
 
+Half-duplex adapters echo TX onto RX; that echo is verified by default. Use `--no-echo` for adapters that do not loop (for example separate K and L). This is cable/host handling, not an ECU or `.ecu` setting.
+
 `image.xdf` is the tuner XDF: the maps listed in `config/categories.json` (`testdata/parity/names/tuner.yaml`) plus the maps at their axis addresses, in tuner categories. It names the ME7Sum slot for the image family. `--full-xdf` also writes every located map, with the rest under `Other`.
 
 `--5120 auto` reads located PUMN, PUMX, and PUE and doubles mbar factors when only the doubled conversion sits in the 400–1200 mbar band. `--5120 on` doubles them. `--5120 off` leaves them.

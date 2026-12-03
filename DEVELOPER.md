@@ -74,6 +74,8 @@ The body is R12, or R13 page plus R12 low bits. The column header is the first o
 
 Baud, request size, and `SamplesPerSecond`: [README.md](README.md) / [QUICKSTART.md](QUICKSTART.md).
 
+K-line framing and init in `log/kwp` were checked against a ME7Logger 1.20 capture on a corpus `24BCD` (ME7.1 1.8T) box with `Connect=SLOW-0x11`: headerless `[len, SID, …, checksum]` with extended `00 len` when the payload is empty or longer than 63 bytes; drain the 5-baud address echo before the `0x55` sync; wait ISO 9141-2 W5 before the first request after slow init. Headerless TX is confirmed for that layout/slow-init shape, not yet for every layout block or for fast init. TX echo verify (and `--no-echo` for adapters that do not loop) is host/cable handling for any half-duplex K-line session — not Connect or `.ecu`.
+
 ## Parity
 
 Images are in the private [ecu-corpus](https://github.com/nyetlabs/ecu-corpus) submodule (`make corpus`); oracles are in `testdata/parity`, whose files document themselves. `XDFKIT_CORPUS` points elsewhere; `XDFKIT_REQUIRE_CORPUS=1` fails on a missing corpus.

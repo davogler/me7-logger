@@ -156,3 +156,24 @@ func TestDefineLocalFrame(t *testing.T) {
 		t.Fatal(dst[:2])
 	}
 }
+
+func TestReadMemoryNoEchoAdapter(t *testing.T) {
+	reply := replyFrame(t, []byte{sidReadMemPos, 0x34, 0x12})
+	dst := make([]byte, 2)
+
+	q := &kwptest.Quiet{Mem: kwptest.Mem{Reply: reply, Timeout: ErrTimeout}}
+	if err := (&Session{Port: q, Tgt: 0x11, Src: Tester, NoEcho: true, Sleep: func(time.Duration) {}}).
+		ReadMemory(0x380100, 2, dst); err != nil {
+		t.Fatalf("NoEcho read: %v", err)
+	}
+	if Word(dst, 0, 2) != 0x1234 {
+		t.Fatalf("word %x", Word(dst, 0, 2))
+	}
+
+	q2 := &kwptest.Quiet{Mem: kwptest.Mem{Reply: reply, Timeout: ErrTimeout}}
+	err := (&Session{Port: q2, Tgt: 0x11, Src: Tester, Sleep: func(time.Duration) {}}).
+		ReadMemory(0x380100, 2, dst)
+	if err == nil || !strings.Contains(err.Error(), "--no-echo") {
+		t.Fatalf("want echo error mentioning --no-echo, got %v", err)
+	}
+}

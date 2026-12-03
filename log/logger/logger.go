@@ -36,6 +36,7 @@ type Options struct {
 	One       bool
 	Clock     int
 	Scale     string
+	NoEcho bool // see kwp.Session.NoEcho
 	// UserDir is an optional directory of overlay YAML. Empty means no overlay.
 	UserDir string
 }
@@ -82,7 +83,7 @@ func Run(ctx context.Context, opt Options, dial func() (kwp.Port, error), w io.W
 		return err
 	}
 	defer port.Close()
-	sess := &kwp.Session{Port: port, Src: kwp.Tester}
+	sess := &kwp.Session{Port: port, Src: kwp.Tester, NoEcho: opt.NoEcho}
 	var comp byte
 	if fast {
 		target := addr

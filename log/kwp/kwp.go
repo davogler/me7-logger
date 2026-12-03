@@ -62,8 +62,10 @@ type Session struct {
 	Port Port
 	Tgt  byte
 	Src  byte
-	tx   [280]byte
-	rx   [280]byte
+	// NoEcho skips TX echo verify (adapters that do not loop bytes back).
+	NoEcho bool
+	tx     [280]byte
+	rx     [280]byte
 	// Sleep replaces time.Sleep. Tests pass a no-op.
 	Sleep func(time.Duration)
 	// Now replaces time.Now for the read deadline.
@@ -293,8 +295,11 @@ func (s *Session) writeWithEcho(frame []byte) error {
 }
 
 // verifyEcho reads the half-duplex echo of frame into s.rx (free here) and
-// checks it matches.
+// checks it matches. No-op when NoEcho is set.
 func (s *Session) verifyEcho(sent []byte) error {
+	if s.NoEcho {
+		return nil
+	}
 	n := len(sent)
 	deadline := s.now().Add(p2)
 	got := 0
