@@ -7,24 +7,48 @@ import (
 )
 
 func TestEncodeKnownFrames(t *testing.T) {
+	// Captured StartCommunication request / positive reply (headerless).
 	var dst [16]byte
-	n, err := Encode(dst[:], 0x10, Tester, []byte{0x81})
+	n, err := Encode(dst[:], 0x11, Tester, []byte{0x81})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(dst[:n], []byte{0x81, 0x10, 0xF1, 0x81, 0x03}) {
+	if !bytes.Equal(dst[:n], []byte{0x01, 0x81, 0x82}) {
 		t.Fatalf("% X", dst[:n])
 	}
-	n, err = Encode(dst[:], 0x01, Tester, []byte{0x81})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(dst[:n], []byte{0x81, 0x01, 0xF1, 0x81, 0xF4}) {
-		t.Fatalf("% X", dst[:n])
-	}
-	tgt, src, pay, err := Decode(dst[:n])
-	if err != nil || tgt != 0x01 || src != Tester || len(pay) != 1 || pay[0] != 0x81 {
+	tgt, src, pay, err := Decode([]byte{0x03, 0xC1, 0xEF, 0x8F, 0x42})
+	if err != nil || tgt != 0 || src != 0 || !bytes.Equal(pay, []byte{0xC1, 0xEF, 0x8F}) {
 		t.Fatalf("decode %02X %02X %X %v", tgt, src, pay, err)
+	}
+}
+
+func TestDecodeAddressedFrame(t *testing.T) {
+	frame := []byte{0x81, 0xF1, 0x11, 0xC1, 0x44}
+	tgt, src, pay, err := Decode(frame)
+	if err != nil || tgt != 0xF1 || src != 0x11 || !bytes.Equal(pay, []byte{0xC1}) {
+		t.Fatalf("decode %02X %02X %X %v", tgt, src, pay, err)
+	}
+}
+
+func TestEncodeDecodeExtendedLength(t *testing.T) {
+	payload := make([]byte, 107)
+	for i := range payload {
+		payload[i] = byte(i)
+	}
+	var dst [128]byte
+	n, err := Encode(dst[:], 0x11, Tester, payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dst[0] != 0x00 || dst[1] != byte(len(payload)) {
+		t.Fatalf("header % X", dst[:4])
+	}
+	_, _, pay, err := Decode(dst[:n])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(pay, payload) {
+		t.Fatalf("round trip mismatch: got %d bytes, want %d", len(pay), len(payload))
 	}
 }
 

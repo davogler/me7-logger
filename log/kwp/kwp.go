@@ -354,51 +354,58 @@ func (s *Session) readFrame(window time.Duration) (int, error) {
 	}
 }
 
-func frameSize(b []byte) (int, bool) {
+// frameHeader returns payload offset and length for a KWP format byte.
+// ok is false until enough header bytes are present.
+func frameHeader(b []byte) (header, ln int, ok bool) {
 	if len(b) < 1 {
-		return 0, false
+		return 0, 0, false
 	}
-	ln := int(b[0] & 0x3F)
-	header := 3
+	base := 3
+	if b[0]&0xC0 == 0 {
+		base = 1
+	}
+	ln = int(b[0] & 0x3F)
+	header = base
 	if ln == 0 {
-		if len(b) < 4 {
-			return 0, false
+		if len(b) < base+1 {
+			return 0, 0, false
 		}
-		ln = int(b[3])
-		header = 4
+		ln = int(b[base])
+		header = base + 1
 	}
-	if (b[0] & 0xC0) == 0 {
-		header = 1
+	return header, ln, true
+}
+
+func frameSize(b []byte) (int, bool) {
+	header, ln, ok := frameHeader(b)
+	if !ok {
+		return 0, false
 	}
 	return header + ln + 1, true
 }
 
-// Encode writes a physical-address KWP frame into dst and returns its length.
+// Encode writes a headerless KWP frame (length, SID, data, checksum) into dst.
+// tgt and src are unused (API compatibility); ME7 exchanges observed so far
+// do not use ISO 14230 physical addressing.
 func Encode(dst []byte, tgt, src byte, payload []byte) (int, error) {
 	if len(payload) > 255 {
 		return 0, fmt.Errorf("kwp: payload %d", len(payload))
 	}
-	var n int
-	if len(payload) > 0 && len(payload) <= 63 {
-		if len(dst) < 4+len(payload) {
-			return 0, fmt.Errorf("kwp: dst short")
-		}
-		dst[0] = 0x80 | byte(len(payload))
-		dst[1] = tgt
-		dst[2] = src
-		copy(dst[3:], payload)
-		n = 3 + len(payload)
-	} else {
-		if len(dst) < 5+len(payload) {
-			return 0, fmt.Errorf("kwp: dst short")
-		}
-		dst[0] = 0x80
-		dst[1] = tgt
-		dst[2] = src
-		dst[3] = byte(len(payload))
-		copy(dst[4:], payload)
-		n = 4 + len(payload)
+	header := 1
+	if len(payload) == 0 || len(payload) > 63 {
+		header = 2
 	}
+	n := header + len(payload)
+	if len(dst) < n+1 {
+		return 0, fmt.Errorf("kwp: dst short")
+	}
+	if header == 1 {
+		dst[0] = byte(len(payload))
+	} else {
+		dst[0] = 0x00
+		dst[1] = byte(len(payload))
+	}
+	copy(dst[header:], payload)
 	dst[n] = checksum(dst[:n])
 	return n + 1, nil
 }
@@ -407,21 +414,16 @@ func Encode(dst []byte, tgt, src byte, payload []byte) (int, error) {
 // Payload aliases frame.
 func Decode(frame []byte) (tgt, src byte, payload []byte, err error) {
 	need, ok := frameSize(frame)
-	if !ok || len(frame) < need || need < 4 {
+	if !ok || len(frame) < need || need < 2 {
 		return 0, 0, nil, fmt.Errorf("kwp: short frame")
 	}
 	frame = frame[:need]
 	if checksum(frame[:need-1]) != frame[need-1] {
 		return 0, 0, nil, fmt.Errorf("kwp: bad checksum")
 	}
-	ln := int(frame[0] & 0x3F)
-	header := 3
-	if ln == 0 {
-		ln = int(frame[3])
-		header = 4
-	}
-	if (frame[0] & 0xC0) == 0 {
-		return 0, 0, frame[1 : need-1], nil
+	header, ln, _ := frameHeader(frame)
+	if frame[0]&0xC0 == 0 {
+		return 0, 0, frame[header : header+ln], nil
 	}
 	return frame[1], frame[2], frame[header : header+ln], nil
 }
